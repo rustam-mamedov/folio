@@ -541,10 +541,10 @@ function App() {
 
   return (
     <div className={`app-shell ${libraryOpen ? 'library-visible' : ''}`}>
+      <div className="window-cap" aria-hidden="true" />
       <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
 
       <aside className="rail">
-        <div className="traffic-spacer" />
         <button className="brand-mark" aria-label="Folio" onClick={() => setMode('reader')}><span className="brand-page"><span>F</span></span></button>
         <div className="rail-actions">
           <IconButton label="Документы · ⌘⇧L" active={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}><Files size={19} strokeWidth={1.8} /></IconButton>

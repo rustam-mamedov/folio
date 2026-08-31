@@ -91,7 +91,7 @@ function createWindow() {
     minHeight: 620,
     title: 'Folio',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 20 },
+    trafficLightPosition: { x: 12, y: 16 },
     backgroundColor: '#f4f1e9',
     show: false,
     webPreferences: {

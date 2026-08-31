@@ -6,8 +6,8 @@
   text-rendering: optimizeLegibility;
   --paper: #f8f5ed;
   --canvas: #eeebe3;
-  --chrome: #e4dfd5;
-  --rail: #252822;
+  --window-cap: #eeebe3;
+  --rail: #1d201c;
   --ink: #292b26;
   --muted: #7e8078;
   --muted-2: #acada7;
@@ -47,8 +47,8 @@
   background: #191b18;
   --paper: #20231f;
   --canvas: #191b18;
-  --chrome: #292c27;
-  --rail: #1c1f1b;
+  --window-cap: #191b18;
+  --rail: #121411;
   --ink: #e9e6dd;
   --muted: #9b9c94;
   --muted-2: #696b65;
@@ -95,19 +95,20 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   width: 100%; height: 100%; display: flex; position: relative;
   background: radial-gradient(circle at 70% -20%, rgba(255,255,255,.5), transparent 38%), var(--canvas);
 }
+.window-cap {
+  position: absolute; inset: 0 0 auto 0; z-index: 35; height: 52px;
+  background: linear-gradient(90deg,var(--rail) 0 68px,var(--window-cap) 68px 100%);
+  border-bottom: 1px solid var(--hairline); pointer-events: none; -webkit-app-region: drag;
+}
 .reading-progress {
-  position: fixed; left: 68px; top: 0; z-index: 40; height: 2px;
+  position: fixed; left: 68px; top: 52px; z-index: 40; height: 2px;
   background: var(--accent); transition: width 80ms linear; box-shadow: 0 0 12px rgba(225,88,50,.55);
 }
 .library-visible .reading-progress { left: 332px; }
 .rail {
   width: 68px; flex: 0 0 68px; height: 100%; display: flex; flex-direction: column; align-items: center;
-  background: var(--rail); color: #dde0d9; border-right: 1px solid var(--hairline);
+  padding-top: 52px; background: var(--rail); color: #dde0d9; border-right: 1px solid var(--hairline);
   z-index: 20; -webkit-app-region: drag;
-}
-.traffic-spacer {
-  width: 100%; height: 72px; flex: 0 0 72px; background: var(--chrome);
-  border-bottom: 1px solid var(--hairline);
 }
 .brand-mark { border: 0; background: none; padding: 0; width: 38px; height: 42px; cursor: pointer; -webkit-app-region: no-drag; }
 .brand-page {
@@ -138,7 +139,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   opacity: 0; transition: opacity 120ms ease, transform 120ms ease; box-shadow: 0 8px 22px rgba(0,0,0,.25);
 }
 .icon-button:hover .tooltip { opacity: 1; transform: translate(0,-50%); }
-.workspace { min-width: 0; flex: 1; height: 100%; display: flex; flex-direction: column; }
+.workspace { min-width: 0; flex: 1; height: 100%; display: flex; flex-direction: column; padding-top: 52px; }
 
 .boot-screen {
   width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 18px;
@@ -149,13 +150,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 
 .library-panel {
   width: 264px; flex: 0 0 264px; min-width: 0; height: 100%; display: flex; flex-direction: column;
-  background: color-mix(in srgb,var(--canvas) 93%,var(--paper)); border-right: 1px solid var(--hairline);
+  padding-top: 52px; background: color-mix(in srgb,var(--canvas) 93%,var(--paper)); border-right: 1px solid var(--hairline);
   animation: library-in 240ms cubic-bezier(.2,.8,.2,1) both; position: relative; z-index: 15;
 }
 @keyframes library-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 .library-titlebar {
   height: 72px; flex: 0 0 72px; display: flex; align-items: flex-end; justify-content: space-between;
-  padding: 0 14px 13px 18px; border-bottom: 1px solid var(--hairline); background: var(--chrome); -webkit-app-region: drag;
+  padding: 0 14px 13px 18px; border-bottom: 1px solid var(--hairline); -webkit-app-region: drag;
 }
 .library-titlebar h2 { margin: 2px 0 0; font-family: 'Newsreader',serif; font-size: 23px; line-height: 1; font-weight: 600; letter-spacing: -.025em; }
 .library-kicker { color: var(--accent); font-size: 8.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
@@ -210,7 +211,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .topbar {
   height: 72px; flex: 0 0 72px; display: flex; align-items: center; justify-content: space-between; gap: 20px;
   padding: 0 18px 0 27px; border-bottom: 1px solid var(--hairline);
-  background: var(--chrome);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(28px) saturate(1.2);
   -webkit-app-region: drag; position: relative; z-index: 10;
 }
 .document-identity { min-width: 0; display: flex; align-items: center; gap: 12px; }
