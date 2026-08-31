@@ -6,6 +6,19 @@ const { pathToFileURL } = require('node:url')
 let mainWindow = null
 const queuedPaths = []
 
+// Mirrors --rail-width / --toolbar-height in src/styles.css. The traffic lights
+// sit in the dark rail's top band, centred against the rail rather than inset
+// from the window edge, and vertically centred on the same 52pt toolbar row the
+// sidebar header and the document toolbar share. The macOS cluster is three
+// 12pt buttons on a 20pt pitch: 12 + 20 + 20 = 52pt wide, 12pt tall.
+const RAIL_WIDTH = 76
+const TOOLBAR_HEIGHT = 52
+const TRAFFIC_LIGHTS = { width: 52, height: 12 }
+const trafficLightPosition = {
+  x: Math.round((RAIL_WIDTH - TRAFFIC_LIGHTS.width) / 2),
+  y: Math.round((TOOLBAR_HEIGHT - TRAFFIC_LIGHTS.height) / 2),
+}
+
 if (process.platform === 'darwin') {
   app.on('open-file', (event, filePath) => {
     event.preventDefault()
@@ -90,8 +103,8 @@ function createWindow() {
     minWidth: 860,
     minHeight: 620,
     title: 'Folio',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 12, y: 16 },
+    titleBarStyle: 'hidden',
+    trafficLightPosition,
     backgroundColor: '#f4f1e9',
     show: false,
     webPreferences: {

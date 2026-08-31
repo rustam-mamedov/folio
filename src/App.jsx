@@ -9,7 +9,7 @@ import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import {
   BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
-  FilePlus2, FileText, Files, FolderOpen, GripVertical, Hash, History,
+  FilePlus2, FileText, Files, FolderOpen, Hash, History,
   Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
   PencilLine, Plus, Save, Search, Sun, Type, X,
 } from 'lucide-react'
@@ -540,10 +540,7 @@ function App() {
   }
 
   return (
-    <div className={`app-shell ${libraryOpen ? 'library-visible' : ''}`}>
-      <div className="window-cap" aria-hidden="true" />
-      <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
-
+    <div className="app-shell">
       <aside className="rail">
         <button className="brand-mark" aria-label="Folio" onClick={() => setMode('reader')}><span className="brand-page"><span>F</span></span></button>
         <div className="rail-actions">
@@ -559,7 +556,7 @@ function App() {
       {libraryOpen && (
         <aside className="library-panel">
           <div className="library-titlebar">
-            <div><span className="library-kicker">Ваш стол</span><h2>Документы</h2></div>
+            <h2>Документы</h2>
             <button onClick={() => setLibraryOpen(false)} aria-label="Скрыть документы"><PanelLeftClose size={16} /></button>
           </div>
           <div className="library-actions">
@@ -607,12 +604,13 @@ function App() {
 
       <main className="workspace">
         <header className="topbar">
-          <div className="document-identity">
-            <div className="file-glyph"><FileText size={16} strokeWidth={1.8} /></div>
-            <div className="file-title-wrap">
-              <div className="file-title-row"><h1>{activeDocument.fileName.replace(/\.(md|markdown|mdown|mkd|txt)$/i, '')}</h1>{dirty && <span className="dirty-dot" title="Есть несохранённые изменения" />}</div>
-              <p>{activeDocument.filePath || (activeDocument.isWelcome ? 'Пример документа · откройте свой файл' : 'Ещё не сохранён')}</p>
-            </div>
+          <div className="document-identity" title={activeDocument.filePath || activeDocument.fileName}>
+            <span className="file-glyph"><FileText size={13} strokeWidth={1.9} /></span>
+            <h1>{activeDocument.fileName.replace(/\.(md|markdown|mdown|mkd|txt)$/i, '')}</h1>
+            {dirty && <span className="dirty-dot" title="Есть несохранённые изменения" />}
+            <span className="file-path">{shortFolder(activeDocument.filePath) === 'Новый документ'
+              ? (activeDocument.isWelcome ? 'Пример документа' : 'Ещё не сохранён')
+              : shortFolder(activeDocument.filePath)}</span>
           </div>
           <div className="topbar-actions">
             <div className="mode-switch" aria-label="Режим документа">
@@ -622,10 +620,12 @@ function App() {
             <button className={`save-button ${dirty ? 'attention' : ''}`} onClick={() => saveDocument()} disabled={!dirty && !!activeDocument.filePath}>
               {dirty ? <Save size={15} /> : <Check size={15} />}{dirty ? 'Сохранить' : 'Сохранено'}{dirty && <kbd>⌘S</kbd>}
             </button>
-            <IconButton className="top-icon" label={outlineOpen ? 'Скрыть структуру' : 'Показать структуру'} onClick={() => setOutlineOpen(!outlineOpen)}>{outlineOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</IconButton>
+            <span className="topbar-divider" aria-hidden="true" />
+            <IconButton className="top-icon" label={outlineOpen ? 'Скрыть структуру' : 'Показать структуру'} onClick={() => setOutlineOpen(!outlineOpen)}>{outlineOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}</IconButton>
           </div>
         </header>
 
+        {documents.length > 1 && (
         <div className="tab-strip">
           <div className="tab-scroll" role="tablist" aria-label="Открытые документы">
             {documents.map((document) => (
@@ -643,8 +643,7 @@ function App() {
                 onAuxClick={(event) => { if (event.button === 1) closeDocument(document.id) }}
                 title={document.filePath || document.fileName}
               >
-                <GripVertical className="tab-grip" size={12} />
-                <FileText size={13} />
+                <FileText size={12} />
                 <span>{document.fileName.replace(/\.[^.]+$/, '')}</span>
                 <button className={`tab-close ${isDirty(document) ? 'dirty' : ''}`} onClick={(event) => { event.stopPropagation(); closeDocument(document.id) }} aria-label={`Закрыть ${document.fileName}`}>
                   {isDirty(document) && <i className="tab-dirty" />}
@@ -655,8 +654,10 @@ function App() {
           </div>
           <button className="tab-add" onClick={createDocument} aria-label="Новый документ" title="Новый документ · ⌘N"><Plus size={15} /></button>
         </div>
+        )}
 
         <div className={`document-area ${outlineOpen ? 'with-outline' : ''}`}>
+          <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
           <section className={`content-pane ${mode}`} ref={scrollRef} onScroll={mode === 'reader' ? handleReaderScroll : undefined}>
             {mode === 'reader' ? (
               <article className="markdown-body" key={`${activeDocument.id}-reader`}>
@@ -691,7 +692,7 @@ function App() {
 
           {outlineOpen && (
             <aside className="outline-panel">
-              <div className="outline-header"><div><ListTree size={15} /><span>Структура</span></div><button onClick={() => setOutlineOpen(false)} aria-label="Закрыть структуру"><X size={15} /></button></div>
+              <div className="outline-header"><div><ListTree size={14} /><span>Структура</span></div><button onClick={() => setOutlineOpen(false)} aria-label="Закрыть структуру"><X size={14} /></button></div>
               <nav className="outline-list" aria-label="Содержание документа">
                 {outline.length ? outline.map((item, index) => (
                   <button key={`${item.line}-${index}`} className={`outline-item level-${item.level}`} onClick={() => jumpToHeading(item)} title={`Строка ${item.line}`}><ChevronRight size={12} /><span>{item.title}</span></button>
