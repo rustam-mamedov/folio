@@ -11,6 +11,17 @@
 - AI-конструктор промптов.
 - Подпись и notarization сборок macOS.
 
+## [0.2.1] — 2026-08-31
+
+### Fixed
+
+- Верхняя зона окна теперь образует единую macOS chrome-полосу без тяжёлого чёрного блока под traffic lights.
+- Дублирующие переключатели чтения/исходника убраны из боковой rail; режим документа меняется только в верхней панели.
+- Номер строки, активная строка и placeholder пустого редактора находятся на одной базовой линии.
+- CodeMirror занимает всю высоту рабочей области и использует отдельные контрастные палитры для светлой и тёмной тем.
+- Блоки кода в светлой теме больше не наследуют тёмный текст на тёмном фоне.
+- Локальные и CI-сборки получают целостную ad-hoc подпись, когда Developer ID недоступен.
+
 ## [0.2.0] — 2026-08-31
 
 ### Added
@@ -40,6 +51,7 @@
 - Нативные меню, горячие клавиши и ассоциации Markdown-файлов.
 - Установочные сборки DMG и ZIP для Apple Silicon.
 
-[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/rustam-mamedov/folio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/rustam-mamedov/folio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rustam-mamedov/folio/releases/tag/v0.1.0

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { EditorView } from '@codemirror/view'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { EditorView, placeholder } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import {
-  BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2, FilePenLine,
+  BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
   FilePlus2, FileText, Files, FolderOpen, GripVertical, Hash, History,
   Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
   PencilLine, Plus, Save, Search, Sun, Type, X,
@@ -47,28 +49,50 @@ const report = await agent.run({
 Откройте первый документ кнопкой слева — и пусть чтение снова станет приятным.
 `
 
-const sourceTheme = EditorView.theme({
-  '&': { backgroundColor: 'transparent', color: 'var(--ink)', height: '100%' },
+function createSourceTheme(isDark) {
+  return EditorView.theme({
+  '&': { backgroundColor: 'var(--editor-bg)', color: 'var(--editor-ink)', height: '100%' },
   '.cm-content': {
     caretColor: 'var(--accent)',
     fontFamily: '"SFMono-Regular", "Cascadia Code", Menlo, monospace',
     fontSize: '14px',
-    lineHeight: '1.82',
-    padding: '36px 24px 100px 8px',
+    lineHeight: '25px',
+    padding: '32px 0 120px',
   },
   '.cm-scroller': { overflow: 'auto', fontFamily: 'inherit' },
   '.cm-gutters': {
-    backgroundColor: 'transparent', color: 'var(--muted-2)', border: 'none',
-    padding: '36px 12px 100px 20px',
+    backgroundColor: 'var(--editor-gutter)', color: 'var(--editor-gutter-ink)',
+    borderRight: '1px solid var(--editor-divider)',
   },
+  '.cm-gutterElement': { boxSizing: 'border-box', fontSize: '11px', lineHeight: '25px' },
+  '.cm-lineNumbers .cm-gutterElement': { minWidth: '54px', padding: '0 15px 0 18px' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--line-active)' },
-  '.cm-activeLineGutter': { color: 'var(--muted)' },
+  '.cm-activeLineGutter': { color: 'var(--editor-gutter-active)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--selection) !important' },
   '.cm-cursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
-  '.cm-line': { padding: '0 12px' },
+  '.cm-line': { padding: '0 28px' },
+  '.cm-placeholder': { color: 'var(--editor-placeholder)', fontStyle: 'italic' },
+  '.cm-matchingBracket': { color: 'var(--editor-ink)', backgroundColor: 'var(--accent-soft)', outline: '1px solid var(--accent)' },
   '.cm-foldPlaceholder': { background: 'var(--surface-2)', border: 'none', color: 'var(--muted)' },
   '&.cm-focused': { outline: 'none' },
-}, { dark: false })
+  }, { dark: isDark })
+}
+
+const sourceHighlightStyle = HighlightStyle.define([
+  { tag: tags.heading, color: 'var(--syntax-heading)', fontWeight: '650' },
+  { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: 'var(--syntax-keyword)' },
+  { tag: [tags.atom, tags.bool, tags.number], color: 'var(--syntax-number)' },
+  { tag: [tags.string, tags.inserted], color: 'var(--syntax-string)' },
+  { tag: [tags.comment, tags.quote], color: 'var(--syntax-comment)', fontStyle: 'italic' },
+  { tag: tags.variableName, color: 'var(--syntax-variable)' },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: 'var(--syntax-type)' },
+  { tag: [tags.propertyName, tags.attributeName, tags.labelName], color: 'var(--syntax-property)' },
+  { tag: [tags.link, tags.url], color: 'var(--syntax-link)', textDecoration: 'underline' },
+  { tag: [tags.meta, tags.processingInstruction], color: 'var(--syntax-meta)' },
+  { tag: tags.strong, fontWeight: '700' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.invalid, color: 'var(--syntax-invalid)', textDecoration: 'underline wavy' },
+])
 
 function makeId(prefix = 'document') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -165,7 +189,7 @@ function MarkdownPre({ children }) {
   return (
     <div className="code-block">
       <div className="code-caption"><span>{language || 'code'}</span><span>{code.split('\n').length} lines</span></div>
-      <pre><code dangerouslySetInnerHTML={{ __html: highlighted }} /></pre>
+      <pre><code className="hljs" dangerouslySetInnerHTML={{ __html: highlighted }} /></pre>
     </div>
   )
 }
@@ -186,6 +210,13 @@ function App() {
   const [outlineOpen, setOutlineOpen] = useState(true)
   const [libraryQuery, setLibraryQuery] = useState('')
   const [theme, setTheme] = useState(() => localStorage.getItem('folio-theme') || 'light')
+  const editorExtensions = useMemo(() => [
+    markdown({ base: markdownLanguage }),
+    EditorView.lineWrapping,
+    createSourceTheme(theme === 'dark'),
+    syntaxHighlighting(sourceHighlightStyle),
+    placeholder('Начните писать…'),
+  ], [theme])
   const [toast, setToast] = useState(null)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [sessionReady, setSessionReady] = useState(false)
@@ -518,8 +549,6 @@ function App() {
         <div className="rail-actions">
           <IconButton label="Документы · ⌘⇧L" active={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}><Files size={19} strokeWidth={1.8} /></IconButton>
           <IconButton label="Открыть файлы · ⌘O" onClick={openDocuments}><FolderOpen size={19} strokeWidth={1.8} /></IconButton>
-          <IconButton label="Режим чтения · ⌘1" active={mode === 'reader'} onClick={() => setMode('reader')}><BookOpen size={19} strokeWidth={1.8} /></IconButton>
-          <IconButton label="Исходник · ⌘2" active={mode === 'editor'} onClick={() => setMode('editor')}><FilePenLine size={19} strokeWidth={1.8} /></IconButton>
         </div>
         <div className="rail-bottom">
           <IconButton label={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
@@ -647,11 +676,11 @@ function App() {
                 <div className="document-end"><span /><span>Конец документа</span><span /></div>
               </article>
             ) : (
-              <div className="editor-shell" key={`${activeDocument.id}-editor`}>
+              <div className={`editor-shell ${activeDocument.content ? '' : 'is-empty'}`} key={`${activeDocument.id}-editor`}>
                 <CodeMirror
                   value={activeDocument.content}
                   height="100%"
-                  extensions={[markdown({ base: markdownLanguage }), EditorView.lineWrapping, sourceTheme]}
+                  extensions={editorExtensions}
                   onChange={(content) => updateDocument(activeDocument.id, { content })}
                   basicSetup={{ highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: false }}
                   aria-label="Редактор Markdown"

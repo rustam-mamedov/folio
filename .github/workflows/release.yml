@@ -46,6 +46,8 @@ jobs:
         run: npm run lint
       - name: Build DMG and ZIP
         run: npm run dist
+      - name: Verify macOS bundle integrity
+        run: codesign --verify --deep --strict --verbose=2 release/mac-arm64/Folio.app
       - name: Generate checksums
         run: shasum -a 256 release/*.dmg release/*-mac.zip > release/SHA256SUMS.txt
       - name: Create or update GitHub release
