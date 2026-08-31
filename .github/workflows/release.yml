@@ -46,6 +46,8 @@ jobs:
         run: npm run lint
       - name: Build DMG and ZIP
         run: npm run dist
+      - name: Generate checksums
+        run: shasum -a 256 release/*.dmg release/*-mac.zip > release/SHA256SUMS.txt
       - name: Create or update GitHub release
         shell: bash
         run: |
@@ -55,5 +57,6 @@ jobs:
           gh release upload "$RELEASE_TAG" \
             release/*.dmg \
             release/*-mac.zip \
+            release/SHA256SUMS.txt \
             --clobber
           gh release edit "$RELEASE_TAG" --draft=false --latest
