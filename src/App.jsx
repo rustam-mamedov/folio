@@ -7,29 +7,30 @@ import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import {
   BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2, FilePenLine,
-  FileText, FolderOpen, Hash, Info, ListTree, Moon, PanelRightClose,
-  PanelRightOpen, PencilLine, Save, Sun, Type, X,
+  FilePlus2, FileText, Files, FolderOpen, GripVertical, Hash, History,
+  Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
+  PencilLine, Plus, Save, Search, Sun, Type, X,
 } from 'lucide-react'
 
 const WELCOME = `# Добро пожаловать в Folio
 
 > Спокойное место для документов, идей и отчётов — без визуального шума.
 
-Folio превращает обычный Markdown-файл в аккуратно свёрстанный документ. Откройте файл через **⌘O**, читайте его как статью, а когда понадобится что-то поправить — переключитесь в режим исходника.
+Folio превращает обычный Markdown-файл в аккуратно свёрстанный документ. Откройте один или несколько файлов через **⌘O**, переключайтесь между ними во вкладках и продолжайте с того же места после перезапуска.
 
 ## Всё нужное — рядом
 
 - Красивый режим чтения с поддержкой таблиц, списков и блоков кода
 - Чистый редактор исходного Markdown с подсветкой синтаксиса
-- Сохранение в исходный файл по **⌘S**
-- Навигация по заголовкам длинного документа
+- Полка открытых и недавних файлов
+- Автоматическое восстановление рабочей сессии
 
 ## Отчёты выглядят как отчёты
 
 | Возможность | Статус | Комментарий |
 | :-- | :--: | :-- |
 | GitHub Flavored Markdown | ✓ | Таблицы, задачи, зачёркивание |
-| Подсветка кода | ✓ | Автоматическое определение языка |
+| Несколько документов | ✓ | Вкладки и быстрые переходы |
 | Локальные файлы | ✓ | Данные остаются на вашем Mac |
 
 ### Пример кода
@@ -69,12 +70,44 @@ const sourceTheme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
 }, { dark: false })
 
+function makeId(prefix = 'document') {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function welcomeDocument() {
+  return {
+    id: 'welcome', filePath: null, fileName: 'Добро пожаловать.md', content: WELCOME,
+    savedContent: WELCOME, mode: 'reader', isWelcome: true, modifiedAt: null,
+  }
+}
+
+function fileDocument(file, previous = {}) {
+  return {
+    id: previous.id || makeId(),
+    filePath: file.filePath,
+    fileName: file.name,
+    content: file.content,
+    savedContent: file.content,
+    mode: previous.mode || 'reader',
+    isWelcome: false,
+    modifiedAt: file.modifiedAt || Date.now(),
+  }
+}
+
+function untitledDocument(index) {
+  const name = index > 1 ? `Без названия ${index}.md` : 'Без названия.md'
+  return {
+    id: makeId('untitled'), filePath: null, fileName: name, content: '', savedContent: '',
+    mode: 'editor', isWelcome: false, modifiedAt: null,
+  }
+}
+
+function isDirty(document) {
+  return document.content !== document.savedContent
+}
+
 function slugify(value) {
-  return String(value)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .trim()
-    .replace(/\s+/g, '-')
+  return String(value).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-')
 }
 
 function extractText(children) {
@@ -92,25 +125,37 @@ function buildOutline(value) {
 
 function getStats(value) {
   const words = value.trim() ? value.trim().split(/\s+/u).length : 0
-  return {
-    words,
-    chars: value.length,
-    lines: value.split('\n').length,
-    minutes: Math.max(1, Math.ceil(words / 210)),
-  }
+  return { words, chars: value.length, lines: value.split('\n').length, minutes: Math.max(1, Math.ceil(words / 210)) }
+}
+
+function shortFolder(filePath) {
+  if (!filePath) return 'Новый документ'
+  const parts = filePath.split('/').filter(Boolean)
+  if (parts.length <= 2) return filePath
+  return `…/${parts.slice(-3, -1).join('/')}`
+}
+
+function formatRecentTime(value) {
+  const date = new Date(value)
+  const now = new Date()
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startDate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const days = Math.round((startToday - startDate) / 86400000)
+  if (days === 0) return `Сегодня, ${date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+  if (days === 1) return 'Вчера'
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
 }
 
 function MarkdownHeading({ level, children }) {
   const Tag = `h${level}`
-  const text = extractText(children)
-  return <Tag id={slugify(text)}>{children}</Tag>
+  return <Tag id={slugify(extractText(children))}>{children}</Tag>
 }
 
 function MarkdownPre({ children }) {
   const codeElement = Array.isArray(children) ? children[0] : children
   const code = String(codeElement?.props?.children ?? '').replace(/\n$/, '')
   const className = codeElement?.props?.className || ''
-  const language = /language-(\w+)/.exec(className || '')?.[1]
+  const language = /language-(\w+)/.exec(className)?.[1]
   let highlighted = code
   try {
     highlighted = language && hljs.getLanguage(language)
@@ -128,31 +173,148 @@ function MarkdownPre({ children }) {
 function IconButton({ label, active, children, className = '', ...props }) {
   return (
     <button className={`icon-button ${active ? 'active' : ''} ${className}`} aria-label={label} title={label} {...props}>
-      {children}
-      <span className="tooltip">{label}</span>
+      {children}<span className="tooltip">{label}</span>
     </button>
   )
 }
 
 function App() {
-  const [content, setContent] = useState(WELCOME)
-  const [savedContent, setSavedContent] = useState(WELCOME)
-  const [filePath, setFilePath] = useState(null)
-  const [fileName, setFileName] = useState('Добро пожаловать.md')
-  const [mode, setMode] = useState('reader')
+  const [documents, setDocuments] = useState([welcomeDocument()])
+  const [activeId, setActiveId] = useState('welcome')
+  const [recentFiles, setRecentFiles] = useState([])
+  const [libraryOpen, setLibraryOpen] = useState(true)
   const [outlineOpen, setOutlineOpen] = useState(true)
+  const [libraryQuery, setLibraryQuery] = useState('')
   const [theme, setTheme] = useState(() => localStorage.getItem('folio-theme') || 'light')
   const [toast, setToast] = useState(null)
   const [scrollProgress, setScrollProgress] = useState(0)
-  const editorRef = useRef(null)
+  const [sessionReady, setSessionReady] = useState(false)
+  const documentsRef = useRef(documents)
+  const activeIdRef = useRef(activeId)
+  const restoreStartedRef = useRef(false)
+  const draggedIdRef = useRef(null)
   const scrollRef = useRef(null)
-  const dirty = content !== savedContent
-  const outline = useMemo(() => buildOutline(content), [content])
-  const stats = useMemo(() => getStats(content), [content])
+  const scrollPositionsRef = useRef({})
+
+  const activeDocument = documents.find((document) => document.id === activeId) || documents[0]
+  const dirty = isDirty(activeDocument)
+  const mode = activeDocument.mode
+  const outline = useMemo(() => buildOutline(activeDocument.content), [activeDocument.content])
+  const stats = useMemo(() => getStats(activeDocument.content), [activeDocument.content])
+  const openPaths = useMemo(() => new Set(documents.map((document) => document.filePath).filter(Boolean)), [documents])
+  const filteredDocuments = useMemo(() => {
+    const query = libraryQuery.trim().toLocaleLowerCase('ru-RU')
+    if (!query) return documents
+    return documents.filter((document) => `${document.fileName} ${document.filePath || ''}`.toLocaleLowerCase('ru-RU').includes(query))
+  }, [documents, libraryQuery])
+  const filteredRecent = useMemo(() => {
+    const query = libraryQuery.trim().toLocaleLowerCase('ru-RU')
+    if (!query) return recentFiles
+    return recentFiles.filter((file) => `${file.name} ${file.filePath}`.toLocaleLowerCase('ru-RU').includes(query))
+  }, [libraryQuery, recentFiles])
+
+  const commitDocuments = useCallback((next) => {
+    documentsRef.current = next
+    setDocuments(next)
+  }, [])
+
+  const commitActiveId = useCallback((id) => {
+    activeIdRef.current = id
+    setActiveId(id)
+  }, [])
 
   const notify = useCallback((message, kind = 'success') => {
     setToast({ message, kind, id: Date.now() })
   }, [])
+
+  const touchRecent = useCallback((document) => {
+    if (!document?.filePath) return
+    setRecentFiles((current) => [
+      { filePath: document.filePath, name: document.fileName, lastOpened: new Date().toISOString() },
+      ...current.filter((item) => item.filePath !== document.filePath),
+    ].slice(0, 14))
+  }, [])
+
+  const updateDocument = useCallback((id, patch) => {
+    const next = documentsRef.current.map((document) => {
+      if (document.id !== id) return document
+      return { ...document, ...(typeof patch === 'function' ? patch(document) : patch) }
+    })
+    commitDocuments(next)
+  }, [commitDocuments])
+
+  const activateDocument = useCallback((id) => {
+    const document = documentsRef.current.find((item) => item.id === id)
+    if (!document) return
+    commitActiveId(id)
+    touchRecent(document)
+    setScrollProgress(0)
+    window.requestAnimationFrame(() => {
+      const top = scrollPositionsRef.current[id] || 0
+      scrollRef.current?.scrollTo({ top })
+    })
+  }, [commitActiveId, touchRecent])
+
+  useEffect(() => {
+    documentsRef.current = documents
+    activeIdRef.current = activeId
+  }, [activeId, documents])
+
+  useEffect(() => {
+    if (restoreStartedRef.current) return
+    restoreStartedRef.current = true
+    const restore = async () => {
+      if (!window.folio?.loadSession) {
+        setSessionReady(true)
+        return
+      }
+      try {
+        const session = await window.folio.loadSession()
+        if (!session?.documents?.length) {
+          if (session?.recentFiles) setRecentFiles(session.recentFiles)
+          setLibraryOpen(session?.libraryOpen ?? true)
+          setOutlineOpen(session?.outlineOpen ?? true)
+          setSessionReady(true)
+          return
+        }
+        const restored = (await Promise.all(session.documents.map(async (snapshot) => {
+          if (!snapshot.filePath || isDirty(snapshot)) return snapshot
+          try {
+            const file = await window.folio.readFile(snapshot.filePath)
+            return fileDocument(file, snapshot)
+          } catch {
+            return null
+          }
+        }))).filter(Boolean)
+        const next = restored.length ? restored : [welcomeDocument()]
+        commitDocuments(next)
+        const requestedActive = next.some((document) => document.id === session.activeId) ? session.activeId : next[0].id
+        commitActiveId(requestedActive)
+        setRecentFiles(session.recentFiles || [])
+        setLibraryOpen(session.libraryOpen ?? true)
+        setOutlineOpen(session.outlineOpen ?? true)
+      } catch (error) {
+        notify(`Не удалось восстановить сессию: ${error.message}`, 'error')
+      } finally {
+        setSessionReady(true)
+      }
+    }
+    restore()
+  }, [commitActiveId, commitDocuments, notify])
+
+  useEffect(() => {
+    if (!sessionReady || !window.folio?.saveSession) return undefined
+    const timer = window.setTimeout(() => {
+      window.folio.saveSession({
+        documents: documents.filter((document) => !document.isWelcome),
+        activeId,
+        recentFiles,
+        libraryOpen,
+        outlineOpen,
+      }).catch(() => {})
+    }, 650)
+    return () => window.clearTimeout(timer)
+  }, [activeId, documents, libraryOpen, outlineOpen, recentFiles, sessionReady])
 
   useEffect(() => {
     if (!toast) return undefined
@@ -166,160 +328,309 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    window.folio?.setDocumentTitle({ name: fileName.replace(/\.[^.]+$/, ''), dirty })
-  }, [dirty, fileName])
+    window.folio?.setDocumentTitle({ name: activeDocument.fileName.replace(/\.[^.]+$/, ''), dirty })
+  }, [activeDocument.fileName, dirty])
 
-  const confirmDiscard = useCallback(() => !dirty || window.confirm('В документе есть несохранённые изменения. Продолжить без сохранения?'), [dirty])
-
-  const loadDocument = useCallback((document) => {
-    if (!document) return
-    setContent(document.content)
-    setSavedContent(document.content)
-    setFilePath(document.filePath)
-    setFileName(document.name)
-    setMode('reader')
+  const addFileDocuments = useCallback((files, showNotice = true) => {
+    if (!files?.length) return
+    let next = documentsRef.current.filter((document) => !document.isWelcome)
+    let lastId = activeIdRef.current
+    let added = 0
+    files.forEach((file) => {
+      const existing = next.find((document) => document.filePath === file.filePath)
+      if (existing) {
+        lastId = existing.id
+      } else {
+        const document = fileDocument(file)
+        next.push(document)
+        lastId = document.id
+        added += 1
+      }
+      touchRecent({ filePath: file.filePath, fileName: file.name })
+    })
+    commitDocuments(next)
+    commitActiveId(lastId)
     setScrollProgress(0)
-    window.setTimeout(() => scrollRef.current?.scrollTo({ top: 0 }), 0)
-    notify(`Открыт ${document.name}`)
-  }, [notify])
+    if (showNotice) notify(added > 1 ? `Открыто файлов: ${added}` : `Открыт ${files.at(-1).name}`)
+  }, [commitActiveId, commitDocuments, notify, touchRecent])
 
-  const openDocument = useCallback(async () => {
-    if (!confirmDiscard()) return
+  const openDocuments = useCallback(async () => {
     try {
-      const document = await window.folio?.openFile()
-      loadDocument(document)
+      const files = await window.folio?.openFiles()
+      addFileDocuments(files)
     } catch (error) {
       notify(`Не удалось открыть файл: ${error.message}`, 'error')
     }
-  }, [confirmDiscard, loadDocument, notify])
+  }, [addFileDocuments, notify])
 
-  const openDocumentAtPath = useCallback(async (path) => {
-    if (!confirmDiscard()) return
-    try {
-      const document = await window.folio?.readFile(path)
-      loadDocument(document)
-    } catch (error) {
-      notify(`Не удалось открыть файл: ${error.message}`, 'error')
+  const openDocumentAtPath = useCallback(async (filePath, showNotice = true) => {
+    const existing = documentsRef.current.find((document) => document.filePath === filePath)
+    if (existing) {
+      activateDocument(existing.id)
+      return
     }
-  }, [confirmDiscard, loadDocument, notify])
-
-  const saveDocument = useCallback(async (forceSaveAs = false) => {
     try {
-      const result = forceSaveAs || !filePath
-        ? await window.folio?.saveFileAs({ filePath, content })
-        : await window.folio?.saveFile({ filePath, content })
-      if (!result) return
-      setFilePath(result.filePath)
-      setFileName(result.name)
-      setSavedContent(content)
+      const file = await window.folio?.readFile(filePath)
+      if (file) addFileDocuments([file], showNotice)
+    } catch (error) {
+      setRecentFiles((current) => current.filter((item) => item.filePath !== filePath))
+      notify(`Файл больше недоступен: ${error.message}`, 'error')
+    }
+  }, [activateDocument, addFileDocuments, notify])
+
+  const createDocument = useCallback(() => {
+    const untitledCount = documentsRef.current.filter((document) => !document.filePath && !document.isWelcome).length
+    const document = untitledDocument(untitledCount + 1)
+    const next = [...documentsRef.current.filter((item) => !item.isWelcome), document]
+    commitDocuments(next)
+    commitActiveId(document.id)
+    setLibraryOpen(true)
+  }, [commitActiveId, commitDocuments])
+
+  const saveDocument = useCallback(async (id = activeIdRef.current, forceSaveAs = false) => {
+    const document = documentsRef.current.find((item) => item.id === id)
+    if (!document || !window.folio) return false
+    try {
+      const result = forceSaveAs || !document.filePath
+        ? await window.folio.saveFileAs({ filePath: document.filePath, content: document.content, suggestedName: document.fileName })
+        : await window.folio.saveFile({ filePath: document.filePath, content: document.content })
+      if (!result) return false
+      const next = documentsRef.current
+        .filter((item) => item.id === id || item.filePath !== result.filePath)
+        .map((item) => item.id === id ? {
+          ...item, filePath: result.filePath, fileName: result.name,
+          savedContent: item.content, isWelcome: false, modifiedAt: result.savedAt,
+        } : item)
+      commitDocuments(next)
+      const saved = next.find((item) => item.id === id)
+      touchRecent(saved)
       notify('Сохранено')
+      return true
     } catch (error) {
       notify(`Не удалось сохранить: ${error.message}`, 'error')
+      return false
     }
-  }, [content, filePath, notify])
+  }, [commitDocuments, notify, touchRecent])
 
-  const closeDocument = useCallback(() => {
-    if (!confirmDiscard()) return
-    setContent(WELCOME)
-    setSavedContent(WELCOME)
-    setFilePath(null)
-    setFileName('Добро пожаловать.md')
-    setMode('reader')
-  }, [confirmDiscard])
+  const saveAllDocuments = useCallback(async () => {
+    const candidates = documentsRef.current.filter((document) => isDirty(document) && document.filePath)
+    for (const document of candidates) await saveDocument(document.id, false)
+    const active = documentsRef.current.find((document) => document.id === activeIdRef.current)
+    if (active && isDirty(active) && !active.filePath) await saveDocument(active.id, true)
+    if (candidates.length > 1) notify(`Сохранено документов: ${candidates.length}`)
+  }, [notify, saveDocument])
+
+  const closeDocument = useCallback((id = activeIdRef.current) => {
+    const current = documentsRef.current
+    const index = current.findIndex((document) => document.id === id)
+    if (index < 0) return
+    const closing = current[index]
+    if (isDirty(closing) && !window.confirm(`В «${closing.fileName}» есть несохранённые изменения.\n\nЗакрыть документ и отбросить их?`)) return
+    let next = current.filter((document) => document.id !== id)
+    if (!next.length) next = [welcomeDocument()]
+    commitDocuments(next)
+    if (activeIdRef.current === id) commitActiveId(next[Math.min(index, next.length - 1)].id)
+  }, [commitActiveId, commitDocuments])
+
+  const cycleDocument = useCallback((direction) => {
+    const current = documentsRef.current
+    if (current.length < 2) return
+    const index = current.findIndex((document) => document.id === activeIdRef.current)
+    const nextIndex = (index + direction + current.length) % current.length
+    activateDocument(current[nextIndex].id)
+  }, [activateDocument])
+
+  const reopenRecent = useCallback(() => {
+    const recent = recentFiles.find((file) => !documentsRef.current.some((document) => document.filePath === file.filePath)) || recentFiles[0]
+    if (recent) openDocumentAtPath(recent.filePath)
+    else notify('В истории пока нет документов', 'error')
+  }, [notify, openDocumentAtPath, recentFiles])
+
+  const setMode = useCallback((nextMode) => {
+    updateDocument(activeIdRef.current, { mode: nextMode })
+  }, [updateDocument])
 
   useEffect(() => {
     const cleanupMenu = window.folio?.onMenuCommand((command) => {
-      if (command === 'open') openDocument()
-      if (command === 'save') saveDocument(false)
-      if (command === 'save-as') saveDocument(true)
+      if (command === 'new') createDocument()
+      if (command === 'open') openDocuments()
+      if (command === 'reopen-recent') reopenRecent()
+      if (command === 'save') saveDocument()
+      if (command === 'save-as') saveDocument(activeIdRef.current, true)
+      if (command === 'save-all') saveAllDocuments()
       if (command === 'close') closeDocument()
       if (command === 'reader') setMode('reader')
       if (command === 'editor') setMode('editor')
+      if (command === 'library') setLibraryOpen((value) => !value)
       if (command === 'outline') setOutlineOpen((value) => !value)
+      if (command === 'next-tab') cycleDocument(1)
+      if (command === 'previous-tab') cycleDocument(-1)
     })
-    const cleanupPath = window.folio?.onOpenPath(openDocumentAtPath)
+    const cleanupPath = window.folio?.onOpenPath((filePath) => openDocumentAtPath(filePath))
     return () => { cleanupMenu?.(); cleanupPath?.() }
-  }, [closeDocument, openDocument, openDocumentAtPath, saveDocument])
+  }, [closeDocument, createDocument, cycleDocument, openDocumentAtPath, openDocuments, reopenRecent, saveAllDocuments, saveDocument, setMode])
 
   useEffect(() => {
     const preventClose = (event) => {
-      if (!dirty) return
+      if (!documents.some(isDirty)) return
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', preventClose)
     return () => window.removeEventListener('beforeunload', preventClose)
-  }, [dirty])
+  }, [documents])
 
   const handleReaderScroll = (event) => {
     const node = event.currentTarget
     const max = node.scrollHeight - node.clientHeight
+    scrollPositionsRef.current[activeId] = node.scrollTop
     setScrollProgress(max > 0 ? (node.scrollTop / max) * 100 : 0)
   }
 
   const jumpToHeading = (item) => {
     setMode('reader')
-    window.requestAnimationFrame(() => {
-      const heading = document.getElementById(item.id)
-      heading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
+    window.requestAnimationFrame(() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  const reorderDocument = (targetId) => {
+    const sourceId = draggedIdRef.current
+    if (!sourceId || sourceId === targetId) return
+    const next = [...documentsRef.current]
+    const sourceIndex = next.findIndex((document) => document.id === sourceId)
+    const targetIndex = next.findIndex((document) => document.id === targetId)
+    const [moved] = next.splice(sourceIndex, 1)
+    next.splice(targetIndex, 0, moved)
+    commitDocuments(next)
+    draggedIdRef.current = null
+  }
+
+  if (!sessionReady) {
+    return <div className="boot-screen"><span className="brand-page"><span>F</span></span><p>Возвращаем ваши документы…</p></div>
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${libraryOpen ? 'library-visible' : ''}`}>
       <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
 
       <aside className="rail">
         <div className="traffic-spacer" />
-        <button className="brand-mark" aria-label="Folio" onClick={() => setMode('reader')}>
-          <span className="brand-page"><span>F</span></span>
-        </button>
+        <button className="brand-mark" aria-label="Folio" onClick={() => setMode('reader')}><span className="brand-page"><span>F</span></span></button>
         <div className="rail-actions">
-          <IconButton label="Открыть файл · ⌘O" onClick={openDocument}><FolderOpen size={19} strokeWidth={1.8} /></IconButton>
+          <IconButton label="Документы · ⌘⇧L" active={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}><Files size={19} strokeWidth={1.8} /></IconButton>
+          <IconButton label="Открыть файлы · ⌘O" onClick={openDocuments}><FolderOpen size={19} strokeWidth={1.8} /></IconButton>
           <IconButton label="Режим чтения · ⌘1" active={mode === 'reader'} onClick={() => setMode('reader')}><BookOpen size={19} strokeWidth={1.8} /></IconButton>
           <IconButton label="Исходник · ⌘2" active={mode === 'editor'} onClick={() => setMode('editor')}><FilePenLine size={19} strokeWidth={1.8} /></IconButton>
         </div>
         <div className="rail-bottom">
-          <IconButton label={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-          </IconButton>
-          <IconButton label="О Folio" onClick={() => notify('Folio 0.1 · Сделано для спокойной работы')}><CircleHelp size={18} /></IconButton>
+          <IconButton label={theme === 'light' ? 'Тёмная тема' : 'Светлая тема'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
+          <IconButton label="О Folio" onClick={() => notify('Folio 0.2 · Несколько документов, один спокойный стол')}><CircleHelp size={18} /></IconButton>
         </div>
       </aside>
+
+      {libraryOpen && (
+        <aside className="library-panel">
+          <div className="library-titlebar">
+            <div><span className="library-kicker">Ваш стол</span><h2>Документы</h2></div>
+            <button onClick={() => setLibraryOpen(false)} aria-label="Скрыть документы"><PanelLeftClose size={16} /></button>
+          </div>
+          <div className="library-actions">
+            <button onClick={createDocument}><FilePlus2 size={15} /><span>Новый</span><kbd>⌘N</kbd></button>
+            <button onClick={openDocuments}><FolderOpen size={15} /><span>Открыть</span></button>
+          </div>
+          <div className="library-search">
+            <Search size={13} />
+            <input value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="Найти документ" aria-label="Найти документ" />
+            {libraryQuery && <button onClick={() => setLibraryQuery('')} aria-label="Очистить поиск"><X size={12} /></button>}
+          </div>
+
+          <section className="library-section open-section">
+            <div className="section-label"><span>Открыты сейчас</span><b>{documents.length}</b></div>
+            <div className="library-list">
+              {filteredDocuments.map((document) => (
+                <div key={document.id} className={`library-row ${document.id === activeId ? 'active' : ''}`}>
+                  <button className="library-file" onClick={() => activateDocument(document.id)}>
+                    <span className="library-file-icon"><FileText size={14} />{isDirty(document) && <i />}</span>
+                    <span className="library-file-copy"><strong>{document.fileName.replace(/\.[^.]+$/, '')}</strong><small>{shortFolder(document.filePath)}</small></span>
+                  </button>
+                  <button className="library-row-close" onClick={() => closeDocument(document.id)} aria-label={`Закрыть ${document.fileName}`}><X size={13} /></button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="library-section recent-section">
+            <div className="section-label"><span><History size={12} />Недавние</span><small>⌘⇧T</small></div>
+            <div className="library-list">
+              {filteredRecent.length ? filteredRecent.map((file) => (
+                <div key={file.filePath} className="library-row recent-row">
+                  <button className="library-file" onClick={() => openDocumentAtPath(file.filePath)}>
+                    <span className="library-file-icon recent"><FileText size={13} /></span>
+                    <span className="library-file-copy"><strong>{file.name.replace(/\.[^.]+$/, '')}</strong><small>{openPaths.has(file.filePath) ? 'Открыт сейчас' : formatRecentTime(file.lastOpened)}</small></span>
+                  </button>
+                  <button className="reveal-button" onClick={() => window.folio?.revealFile(file.filePath)} aria-label={`Показать ${file.name} в Finder`}><FolderOpen size={12} /></button>
+                </div>
+              )) : <p className="library-empty">{libraryQuery ? 'Ничего не найдено' : 'Открытые файлы появятся здесь и останутся под рукой.'}</p>}
+            </div>
+          </section>
+          <div className="library-footnote"><span className="pulse-dot" />Сессия сохраняется локально</div>
+        </aside>
+      )}
 
       <main className="workspace">
         <header className="topbar">
           <div className="document-identity">
             <div className="file-glyph"><FileText size={16} strokeWidth={1.8} /></div>
             <div className="file-title-wrap">
-              <div className="file-title-row">
-                <h1>{fileName.replace(/\.(md|markdown|mdown|mkd|txt)$/i, '')}</h1>
-                {dirty && <span className="dirty-dot" title="Есть несохранённые изменения" />}
-              </div>
-              <p>{filePath || 'Пример документа · откройте свой файл'}</p>
+              <div className="file-title-row"><h1>{activeDocument.fileName.replace(/\.(md|markdown|mdown|mkd|txt)$/i, '')}</h1>{dirty && <span className="dirty-dot" title="Есть несохранённые изменения" />}</div>
+              <p>{activeDocument.filePath || (activeDocument.isWelcome ? 'Пример документа · откройте свой файл' : 'Ещё не сохранён')}</p>
             </div>
           </div>
-
           <div className="topbar-actions">
             <div className="mode-switch" aria-label="Режим документа">
               <button className={mode === 'reader' ? 'selected' : ''} onClick={() => setMode('reader')}><BookOpen size={14} /> Читать</button>
               <button className={mode === 'editor' ? 'selected' : ''} onClick={() => setMode('editor')}><PencilLine size={14} /> Исходник</button>
             </div>
-            <button className={`save-button ${dirty ? 'attention' : ''}`} onClick={() => saveDocument(false)} disabled={!dirty && !!filePath}>
-              {dirty ? <Save size={15} /> : <Check size={15} />}
-              {dirty ? 'Сохранить' : 'Сохранено'}
-              {dirty && <kbd>⌘S</kbd>}
+            <button className={`save-button ${dirty ? 'attention' : ''}`} onClick={() => saveDocument()} disabled={!dirty && !!activeDocument.filePath}>
+              {dirty ? <Save size={15} /> : <Check size={15} />}{dirty ? 'Сохранить' : 'Сохранено'}{dirty && <kbd>⌘S</kbd>}
             </button>
-            <IconButton className="top-icon" label={outlineOpen ? 'Скрыть структуру' : 'Показать структуру'} onClick={() => setOutlineOpen(!outlineOpen)}>
-              {outlineOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-            </IconButton>
+            <IconButton className="top-icon" label={outlineOpen ? 'Скрыть структуру' : 'Показать структуру'} onClick={() => setOutlineOpen(!outlineOpen)}>{outlineOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</IconButton>
           </div>
         </header>
+
+        <div className="tab-strip">
+          <div className="tab-scroll" role="tablist" aria-label="Открытые документы">
+            {documents.map((document) => (
+              <div
+                key={document.id}
+                className={`document-tab ${document.id === activeId ? 'active' : ''}`}
+                role="tab"
+                aria-selected={document.id === activeId}
+                tabIndex={document.id === activeId ? 0 : -1}
+                draggable
+                onDragStart={() => { draggedIdRef.current = document.id }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={() => reorderDocument(document.id)}
+                onClick={() => activateDocument(document.id)}
+                onAuxClick={(event) => { if (event.button === 1) closeDocument(document.id) }}
+                title={document.filePath || document.fileName}
+              >
+                <GripVertical className="tab-grip" size={12} />
+                <FileText size={13} />
+                <span>{document.fileName.replace(/\.[^.]+$/, '')}</span>
+                <button className={`tab-close ${isDirty(document) ? 'dirty' : ''}`} onClick={(event) => { event.stopPropagation(); closeDocument(document.id) }} aria-label={`Закрыть ${document.fileName}`}>
+                  {isDirty(document) && <i className="tab-dirty" />}
+                  <X className="tab-close-x" size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button className="tab-add" onClick={createDocument} aria-label="Новый документ" title="Новый документ · ⌘N"><Plus size={15} /></button>
+        </div>
 
         <div className={`document-area ${outlineOpen ? 'with-outline' : ''}`}>
           <section className={`content-pane ${mode}`} ref={scrollRef} onScroll={mode === 'reader' ? handleReaderScroll : undefined}>
             {mode === 'reader' ? (
-              <article className="markdown-body">
+              <article className="markdown-body" key={`${activeDocument.id}-reader`}>
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
@@ -328,27 +639,21 @@ function App() {
                     h3: (props) => <MarkdownHeading level={3} {...props} />,
                     h4: (props) => <MarkdownHeading level={4} {...props} />,
                     pre: MarkdownPre,
-                    a: ({ href, children, ...props }) => (
-                      <a href={href} {...props} onClick={(event) => {
-                        if (/^https?:|^mailto:/.test(href || '')) {
-                          event.preventDefault()
-                          window.folio?.openExternal(href)
-                        }
-                      }}>{children}</a>
-                    ),
+                    a: ({ href, children, ...props }) => <a href={href} {...props} onClick={(event) => {
+                      if (/^https?:|^mailto:/.test(href || '')) { event.preventDefault(); window.folio?.openExternal(href) }
+                    }}>{children}</a>,
                   }}
-                >{content}</ReactMarkdown>
+                >{activeDocument.content}</ReactMarkdown>
                 <div className="document-end"><span /><span>Конец документа</span><span /></div>
               </article>
             ) : (
-              <div className="editor-shell">
+              <div className="editor-shell" key={`${activeDocument.id}-editor`}>
                 <CodeMirror
-                  value={content}
+                  value={activeDocument.content}
                   height="100%"
                   extensions={[markdown({ base: markdownLanguage }), EditorView.lineWrapping, sourceTheme]}
-                  onChange={setContent}
+                  onChange={(content) => updateDocument(activeDocument.id, { content })}
                   basicSetup={{ highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: false }}
-                  onCreateEditor={(view) => { editorRef.current = view }}
                   aria-label="Редактор Markdown"
                 />
               </div>
@@ -357,21 +662,10 @@ function App() {
 
           {outlineOpen && (
             <aside className="outline-panel">
-              <div className="outline-header">
-                <div><ListTree size={15} /><span>Структура</span></div>
-                <button onClick={() => setOutlineOpen(false)} aria-label="Закрыть структуру"><X size={15} /></button>
-              </div>
+              <div className="outline-header"><div><ListTree size={15} /><span>Структура</span></div><button onClick={() => setOutlineOpen(false)} aria-label="Закрыть структуру"><X size={15} /></button></div>
               <nav className="outline-list" aria-label="Содержание документа">
                 {outline.length ? outline.map((item, index) => (
-                  <button
-                    key={`${item.line}-${index}`}
-                    className={`outline-item level-${item.level}`}
-                    onClick={() => jumpToHeading(item)}
-                    title={`Строка ${item.line}`}
-                  >
-                    <ChevronRight size={12} />
-                    <span>{item.title}</span>
-                  </button>
+                  <button key={`${item.line}-${index}`} className={`outline-item level-${item.level}`} onClick={() => jumpToHeading(item)} title={`Строка ${item.line}`}><ChevronRight size={12} /><span>{item.title}</span></button>
                 )) : <p className="outline-empty">Добавьте заголовки, чтобы быстро перемещаться по документу.</p>}
               </nav>
               <div className="document-stats">
@@ -386,12 +680,7 @@ function App() {
         </div>
       </main>
 
-      {toast && (
-        <div className={`toast ${toast.kind}`} key={toast.id} role="status">
-          {toast.kind === 'error' ? <Info size={16} /> : <Check size={16} />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+      {toast && <div className={`toast ${toast.kind}`} key={toast.id} role="status">{toast.kind === 'error' ? <Info size={16} /> : <Check size={16} />}<span>{toast.message}</span></div>}
     </div>
   )
 }

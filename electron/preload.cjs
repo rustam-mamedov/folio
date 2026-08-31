@@ -1,10 +1,21 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+const queuedOpenPaths = []
+let openPathHandler = null
+
+ipcRenderer.on('file:open-path', (_event, filePath) => {
+  if (openPathHandler) openPathHandler(filePath)
+  else queuedOpenPaths.push(filePath)
+})
+
 contextBridge.exposeInMainWorld('folio', {
-  openFile: () => ipcRenderer.invoke('file:open'),
+  openFiles: () => ipcRenderer.invoke('file:open'),
   readFile: (filePath) => ipcRenderer.invoke('file:read', filePath),
   saveFile: (payload) => ipcRenderer.invoke('file:save', payload),
   saveFileAs: (payload) => ipcRenderer.invoke('file:save-as', payload),
+  revealFile: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  loadSession: () => ipcRenderer.invoke('session:load'),
+  saveSession: (payload) => ipcRenderer.invoke('session:save', payload),
   setDocumentTitle: (payload) => ipcRenderer.send('window:set-title', payload),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   onMenuCommand: (callback) => {
@@ -13,8 +24,10 @@ contextBridge.exposeInMainWorld('folio', {
     return () => ipcRenderer.removeListener('menu:command', listener)
   },
   onOpenPath: (callback) => {
-    const listener = (_event, filePath) => callback(filePath)
-    ipcRenderer.on('file:open-path', listener)
-    return () => ipcRenderer.removeListener('file:open-path', listener)
+    openPathHandler = callback
+    queuedOpenPaths.splice(0).forEach(callback)
+    return () => {
+      if (openPathHandler === callback) openPathHandler = null
+    }
   },
 })

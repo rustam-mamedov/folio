@@ -4,13 +4,13 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 let mainWindow = null
-let queuedPath = null
+const queuedPaths = []
 
 if (process.platform === 'darwin') {
   app.on('open-file', (event, filePath) => {
     event.preventDefault()
     if (mainWindow?.webContents) mainWindow.webContents.send('file:open-path', filePath)
-    else queuedPath = filePath
+    else queuedPaths.push(filePath)
   })
 }
 
@@ -35,11 +35,14 @@ function createMenu() {
     {
       label: 'File',
       submenu: [
+        { label: 'New Document', accelerator: 'CmdOrCtrl+N', click: () => sendCommand('new') },
         { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => sendCommand('open') },
+        { label: 'Reopen Last Closed', accelerator: 'CmdOrCtrl+Shift+T', click: () => sendCommand('reopen-recent') },
         { label: 'Close Document', accelerator: 'CmdOrCtrl+W', click: () => sendCommand('close') },
         { type: 'separator' },
         { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => sendCommand('save') },
         { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: () => sendCommand('save-as') },
+        { label: 'Save All', accelerator: 'CmdOrCtrl+Alt+S', click: () => sendCommand('save-all') },
       ],
     },
     {
@@ -54,6 +57,7 @@ function createMenu() {
       submenu: [
         { label: 'Reader', accelerator: 'CmdOrCtrl+1', click: () => sendCommand('reader') },
         { label: 'Source Editor', accelerator: 'CmdOrCtrl+2', click: () => sendCommand('editor') },
+        { label: 'Toggle Library', accelerator: 'CmdOrCtrl+Shift+L', click: () => sendCommand('library') },
         { label: 'Toggle Outline', accelerator: 'CmdOrCtrl+Shift+O', click: () => sendCommand('outline') },
         { type: 'separator' },
         { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' },
@@ -62,7 +66,12 @@ function createMenu() {
     },
     {
       role: 'windowMenu',
-      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }],
+      submenu: [
+        { label: 'Next Document', accelerator: 'Ctrl+Tab', click: () => sendCommand('next-tab') },
+        { label: 'Previous Document', accelerator: 'Ctrl+Shift+Tab', click: () => sendCommand('previous-tab') },
+        { type: 'separator' },
+        { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' },
+      ],
     },
     {
       role: 'help',
@@ -107,24 +116,21 @@ function createWindow() {
   else mainWindow.loadURL(pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).toString())
 
   mainWindow.webContents.once('did-finish-load', () => {
-    if (queuedPath) {
-      mainWindow.webContents.send('file:open-path', queuedPath)
-      queuedPath = null
-    }
+    queuedPaths.splice(0).forEach((filePath) => mainWindow.webContents.send('file:open-path', filePath))
   })
 }
 
 ipcMain.handle('file:open', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open a Markdown document',
-    properties: ['openFile'],
+    properties: ['openFile', 'multiSelections'],
     filters: [
       { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt'] },
       { name: 'All files', extensions: ['*'] },
     ],
   })
-  if (result.canceled || !result.filePaths[0]) return null
-  return readDocument(result.filePaths[0])
+  if (result.canceled || !result.filePaths.length) return []
+  return Promise.all(result.filePaths.map(readDocument))
 })
 
 async function readDocument(filePath) {
@@ -141,15 +147,45 @@ ipcMain.handle('file:save', async (_event, { filePath, content }) => {
   return { filePath, name: path.basename(filePath), savedAt: Date.now() }
 })
 
-ipcMain.handle('file:save-as', async (_event, { filePath, content }) => {
+ipcMain.handle('file:save-as', async (_event, { filePath, content, suggestedName }) => {
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save Markdown document',
-    defaultPath: filePath || 'Untitled.md',
+    defaultPath: filePath || suggestedName || 'Untitled.md',
     filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }],
   })
   if (result.canceled || !result.filePath) return null
   await fs.writeFile(result.filePath, content, 'utf8')
   return { filePath: result.filePath, name: path.basename(result.filePath), savedAt: Date.now() }
+})
+
+ipcMain.handle('file:reveal', (_event, filePath) => {
+  if (filePath) shell.showItemInFolder(filePath)
+})
+
+function sessionFilePath() {
+  return path.join(app.getPath('userData'), 'session.json')
+}
+
+ipcMain.handle('session:load', async () => {
+  try {
+    const raw = await fs.readFile(sessionFilePath(), 'utf8')
+    return JSON.parse(raw)
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+})
+
+ipcMain.handle('session:save', async (_event, payload) => {
+  const serialized = JSON.stringify(payload)
+  if (Buffer.byteLength(serialized, 'utf8') > 25 * 1024 * 1024) {
+    throw new Error('Session is too large to preserve safely')
+  }
+  const target = sessionFilePath()
+  const temporary = `${target}.tmp`
+  await fs.writeFile(temporary, serialized, 'utf8')
+  await fs.rename(temporary, target)
+  return true
 })
 
 ipcMain.on('window:set-title', (_event, { name, dirty }) => {
