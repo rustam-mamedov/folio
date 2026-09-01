@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const { log, logFilePath } = require('./logger.cjs')
 
 let mainWindow = null
 const queuedPaths = []
@@ -9,11 +10,14 @@ const queuedPaths = []
 // Mirrors --rail-width / --toolbar-height in src/styles.css. The traffic lights
 // sit in the dark rail's top band, centred against the rail rather than inset
 // from the window edge, and vertically centred on the same 52pt toolbar row the
-// sidebar header and the document toolbar share. The macOS cluster is three
-// 12pt buttons on a 20pt pitch: 12 + 20 + 20 = 52pt wide, 12pt tall.
+// sidebar header and the document toolbar share. Electron positions the cluster
+// by the bounding box of the three buttons, so centring needs that box's real
+// size — and macOS 26 (Darwin 25) grew the buttons from 12pt on a 20pt pitch
+// (12 + 20 + 20 = 52pt wide) to 14pt on a 23pt pitch (14 + 23 + 23 = 60pt).
 const RAIL_WIDTH = 76
 const TOOLBAR_HEIGHT = 52
-const TRAFFIC_LIGHTS = { width: 52, height: 12 }
+const isTahoeOrLater = Number.parseInt(require('node:os').release(), 10) >= 25
+const TRAFFIC_LIGHTS = isTahoeOrLater ? { width: 60, height: 14 } : { width: 52, height: 12 }
 const trafficLightPosition = {
   x: Math.round((RAIL_WIDTH - TRAFFIC_LIGHTS.width) / 2),
   y: Math.round((TOOLBAR_HEIGHT - TRAFFIC_LIGHTS.height) / 2),
@@ -22,7 +26,9 @@ const trafficLightPosition = {
 if (process.platform === 'darwin') {
   app.on('open-file', (event, filePath) => {
     event.preventDefault()
-    if (mainWindow?.webContents) mainWindow.webContents.send('file:open-path', filePath)
+    const live = Boolean(mainWindow?.webContents)
+    log('main', 'open-file', { filePath, delivery: live ? 'send' : 'queue', appReady: app.isReady() })
+    if (live) mainWindow.webContents.send('file:open-path', filePath)
     else queuedPaths.push(filePath)
   })
 }
@@ -127,7 +133,9 @@ function createWindow() {
   else mainWindow.loadURL(pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).toString())
 
   mainWindow.webContents.once('did-finish-load', () => {
-    queuedPaths.splice(0).forEach((filePath) => mainWindow.webContents.send('file:open-path', filePath))
+    const pending = queuedPaths.splice(0)
+    log('main', 'did-finish-load', { queued: pending.length })
+    pending.forEach((filePath) => mainWindow.webContents.send('file:open-path', filePath))
   })
 }
 
@@ -145,6 +153,7 @@ ipcMain.handle('file:open', async () => {
 })
 
 async function readDocument(filePath) {
+  log('main', 'read-document', { filePath })
   const content = await fs.readFile(filePath, 'utf8')
   const stats = await fs.stat(filePath)
   return { filePath, content, name: path.basename(filePath), modifiedAt: stats.mtimeMs }
@@ -180,9 +189,15 @@ function sessionFilePath() {
 ipcMain.handle('session:load', async () => {
   try {
     const raw = await fs.readFile(sessionFilePath(), 'utf8')
-    return JSON.parse(raw)
+    const session = JSON.parse(raw)
+    log('main', 'session:load', { documents: session?.documents?.length ?? 0, activeId: session?.activeId })
+    return session
   } catch (error) {
-    if (error.code === 'ENOENT') return null
+    if (error.code === 'ENOENT') {
+      log('main', 'session:load', { documents: 0, missing: true })
+      return null
+    }
+    log('main', 'session:load failed', { message: error.message })
     throw error
   }
 })
@@ -192,12 +207,15 @@ ipcMain.handle('session:save', async (_event, payload) => {
   if (Buffer.byteLength(serialized, 'utf8') > 25 * 1024 * 1024) {
     throw new Error('Session is too large to preserve safely')
   }
+  log('main', 'session:save', { documents: payload?.documents?.length ?? 0, activeId: payload?.activeId })
   const target = sessionFilePath()
   const temporary = `${target}.tmp`
   await fs.writeFile(temporary, serialized, 'utf8')
   await fs.rename(temporary, target)
   return true
 })
+
+ipcMain.on('log:write', (_event, { scope, message, data }) => log(scope || 'renderer', message, data))
 
 ipcMain.on('window:set-title', (_event, { name, dirty }) => {
   if (mainWindow) mainWindow.setTitle(`${dirty ? '● ' : ''}${name || 'Folio'} — Folio`)
@@ -210,6 +228,7 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
 })
 
 app.whenReady().then(() => {
+  log('main', 'app-ready', { logFile: logFilePath(), queued: queuedPaths.length })
   createMenu()
   createWindow()
   app.on('activate', () => {

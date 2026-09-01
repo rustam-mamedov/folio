@@ -3,7 +3,10 @@ const { contextBridge, ipcRenderer } = require('electron')
 const queuedOpenPaths = []
 let openPathHandler = null
 
+const trace = (message, data) => ipcRenderer.send('log:write', { scope: 'preload', message, data })
+
 ipcRenderer.on('file:open-path', (_event, filePath) => {
+  trace('file:open-path', { filePath, delivery: openPathHandler ? 'deliver' : 'queue' })
   if (openPathHandler) openPathHandler(filePath)
   else queuedOpenPaths.push(filePath)
 })
@@ -23,9 +26,12 @@ contextBridge.exposeInMainWorld('folio', {
     ipcRenderer.on('menu:command', listener)
     return () => ipcRenderer.removeListener('menu:command', listener)
   },
+  log: (message, data) => ipcRenderer.send('log:write', { scope: 'renderer', message, data }),
   onOpenPath: (callback) => {
     openPathHandler = callback
-    queuedOpenPaths.splice(0).forEach(callback)
+    const pending = queuedOpenPaths.splice(0)
+    trace('onOpenPath registered', { flushing: pending.length })
+    pending.forEach(callback)
     return () => {
       if (openPathHandler === callback) openPathHandler = null
     }

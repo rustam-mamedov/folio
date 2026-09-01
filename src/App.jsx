@@ -11,8 +11,12 @@ import {
   BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
   FilePlus2, FileText, Files, FolderOpen, Hash, History,
   Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
-  PencilLine, Plus, Save, Search, Sun, Type, X,
+  PencilLine, Plus, Save, Search, Sun, Type, Undo2, X,
 } from 'lucide-react'
+
+// Startup ordering (session restore vs. an `open-file` from Finder) is only
+// legible with both sides timestamped in the shared main-process log.
+const trace = (message, data) => window.folio?.log?.(message, data)
 
 const WELCOME = `# Добро пожаловать в Folio
 
@@ -223,6 +227,13 @@ function App() {
   const documentsRef = useRef(documents)
   const activeIdRef = useRef(activeId)
   const restoreStartedRef = useRef(false)
+  // An `open-file` from Finder and the session restore both rewrite the whole
+  // document list, and on a cold launch they land in the same tick. The restore
+  // resolves last and would replace the just-opened file with the previous
+  // session, so paths that arrive before the restore settles wait here and are
+  // applied on top of the restored set instead of racing it.
+  const sessionReadyRef = useRef(false)
+  const pendingPathsRef = useRef([])
   const draggedIdRef = useRef(null)
   const scrollRef = useRef(null)
   const scrollPositionsRef = useRef({})
@@ -254,8 +265,8 @@ function App() {
     setActiveId(id)
   }, [])
 
-  const notify = useCallback((message, kind = 'success') => {
-    setToast({ message, kind, id: Date.now() })
+  const notify = useCallback((message, kind = 'success', action = null) => {
+    setToast({ message, kind, action, id: Date.now() })
   }, [])
 
   const touchRecent = useCallback((document) => {
@@ -265,6 +276,25 @@ function App() {
       ...current.filter((item) => item.filePath !== document.filePath),
     ].slice(0, 14))
   }, [])
+
+  // Removing a file from the recent list touches history only — the file stays
+  // on disk and an open tab for it stays open. It is a one-click action on a
+  // dense list, so it is undoable rather than confirmed: the entry goes back at
+  // the exact position it held.
+  const forgetRecent = useCallback((file) => {
+    const index = recentFiles.findIndex((item) => item.filePath === file.filePath)
+    if (index === -1) return
+    setRecentFiles((current) => current.filter((item) => item.filePath !== file.filePath))
+    notify(`${file.name} убран из недавних`, 'success', {
+      label: 'Вернуть',
+      run: () => setRecentFiles((current) => {
+        if (current.some((item) => item.filePath === file.filePath)) return current
+        const restored = [...current]
+        restored.splice(Math.min(index, restored.length), 0, file)
+        return restored
+      }),
+    })
+  }, [notify, recentFiles])
 
   const updateDocument = useCallback((id, patch) => {
     const next = documentsRef.current.map((document) => {
@@ -295,7 +325,9 @@ function App() {
     if (restoreStartedRef.current) return
     restoreStartedRef.current = true
     const restore = async () => {
+      trace('restore:start')
       if (!window.folio?.loadSession) {
+        sessionReadyRef.current = true
         setSessionReady(true)
         return
       }
@@ -305,6 +337,7 @@ function App() {
           if (session?.recentFiles) setRecentFiles(session.recentFiles)
           setLibraryOpen(session?.libraryOpen ?? true)
           setOutlineOpen(session?.outlineOpen ?? true)
+          sessionReadyRef.current = true
           setSessionReady(true)
           return
         }
@@ -318,6 +351,7 @@ function App() {
           }
         }))).filter(Boolean)
         const next = restored.length ? restored : [welcomeDocument()]
+        trace('restore:commit', { documents: next.map((document) => document.fileName), replacing: documentsRef.current.map((document) => document.fileName) })
         commitDocuments(next)
         const requestedActive = next.some((document) => document.id === session.activeId) ? session.activeId : next[0].id
         commitActiveId(requestedActive)
@@ -327,6 +361,8 @@ function App() {
       } catch (error) {
         notify(`Не удалось восстановить сессию: ${error.message}`, 'error')
       } finally {
+        trace('restore:done')
+        sessionReadyRef.current = true
         setSessionReady(true)
       }
     }
@@ -349,7 +385,7 @@ function App() {
 
   useEffect(() => {
     if (!toast) return undefined
-    const timer = window.setTimeout(() => setToast(null), 2400)
+    const timer = window.setTimeout(() => setToast(null), toast.action ? 6000 : 2400)
     return () => window.clearTimeout(timer)
   }, [toast])
 
@@ -379,6 +415,7 @@ function App() {
       }
       touchRecent({ filePath: file.filePath, fileName: file.name })
     })
+    trace('open-path:commit', { documents: next.map((document) => document.fileName), activeId: lastId })
     commitDocuments(next)
     commitActiveId(lastId)
     setScrollProgress(0)
@@ -395,6 +432,7 @@ function App() {
   }, [addFileDocuments, notify])
 
   const openDocumentAtPath = useCallback(async (filePath, showNotice = true) => {
+    trace('open-path:handle', { filePath, open: documentsRef.current.map((document) => document.fileName) })
     const existing = documentsRef.current.find((document) => document.filePath === filePath)
     if (existing) {
       activateDocument(existing.id)
@@ -497,9 +535,28 @@ function App() {
       if (command === 'next-tab') cycleDocument(1)
       if (command === 'previous-tab') cycleDocument(-1)
     })
-    const cleanupPath = window.folio?.onOpenPath((filePath) => openDocumentAtPath(filePath))
+    const cleanupPath = window.folio?.onOpenPath((filePath) => {
+      if (!sessionReadyRef.current) {
+        trace('open-path:defer', { filePath })
+        pendingPathsRef.current.push(filePath)
+        return
+      }
+      openDocumentAtPath(filePath)
+    })
     return () => { cleanupMenu?.(); cleanupPath?.() }
   }, [closeDocument, createDocument, cycleDocument, openDocumentAtPath, openDocuments, reopenRecent, saveAllDocuments, saveDocument, setMode])
+
+  // Drains paths that arrived while the session was still loading. Sequential
+  // so each open sees the document list the previous one committed.
+  useEffect(() => {
+    if (!sessionReady || !pendingPathsRef.current.length) return
+    const pending = pendingPathsRef.current.splice(0)
+    trace('open-path:drain', { pending })
+    pending.reduce(
+      (chain, filePath) => chain.then(() => openDocumentAtPath(filePath)),
+      Promise.resolve(),
+    )
+  }, [openDocumentAtPath, sessionReady])
 
   useEffect(() => {
     const preventClose = (event) => {
@@ -593,7 +650,10 @@ function App() {
                     <span className="library-file-icon recent"><FileText size={13} /></span>
                     <span className="library-file-copy"><strong>{file.name.replace(/\.[^.]+$/, '')}</strong><small>{openPaths.has(file.filePath) ? 'Открыт сейчас' : formatRecentTime(file.lastOpened)}</small></span>
                   </button>
-                  <button className="reveal-button" onClick={() => window.folio?.revealFile(file.filePath)} aria-label={`Показать ${file.name} в Finder`}><FolderOpen size={12} /></button>
+                  <div className="row-actions">
+                    <button className="row-action" onClick={() => window.folio?.revealFile(file.filePath)} aria-label={`Показать ${file.name} в Finder`} title="Показать в Finder"><FolderOpen size={12} /></button>
+                    <button className="row-action forget" onClick={() => forgetRecent(file)} aria-label={`Убрать ${file.name} из недавних`} title="Убрать из недавних"><X size={13} /></button>
+                  </div>
                 </div>
               )) : <p className="library-empty">{libraryQuery ? 'Ничего не найдено' : 'Открытые файлы появятся здесь и останутся под рукой.'}</p>}
             </div>
@@ -710,7 +770,17 @@ function App() {
         </div>
       </main>
 
-      {toast && <div className={`toast ${toast.kind}`} key={toast.id} role="status">{toast.kind === 'error' ? <Info size={16} /> : <Check size={16} />}<span>{toast.message}</span></div>}
+      {toast && (
+        <div className={`toast ${toast.kind}`} key={toast.id} role="status">
+          {toast.kind === 'error' ? <Info size={16} /> : <Check size={16} />}
+          <span>{toast.message}</span>
+          {toast.action && (
+            <button className="toast-action" onClick={() => { toast.action.run(); setToast(null) }}>
+              <Undo2 size={13} />{toast.action.label}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
