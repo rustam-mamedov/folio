@@ -5,7 +5,7 @@
   <p>Отчёты, заметки и документация выглядят как настоящие документы — без визуального шума.</p>
 
   [![CI](https://github.com/rustam-mamedov/folio/actions/workflows/ci.yml/badge.svg)](https://github.com/rustam-mamedov/folio/actions/workflows/ci.yml)
-  [![Release](https://img.shields.io/badge/release-v0.4.0-e15832)](https://github.com/rustam-mamedov/folio/releases/latest)
+  [![Release](https://img.shields.io/badge/release-v0.5.0-e15832)](https://github.com/rustam-mamedov/folio/releases/latest)
   ![Platform](https://img.shields.io/badge/platform-macOS-292b26)
   ![Architecture](https://img.shields.io/badge/architecture-Apple%20Silicon-292b26)
 </div>
@@ -30,6 +30,7 @@ Markdown-файлы часто открываются как сырой текс
 - скрываемая полка открытых и недавних документов;
 - восстановление вкладок, порядка и несохранённых черновиков после перезапуска;
 - статистика слов, строк, символов и времени чтения;
+- поиск по активному документу с навигацией между совпадениями;
 - быстрый возврат в начало длинного документа;
 - светлая и тёмная темы;
 - открытие файлов через Finder и системный диалог;
@@ -40,7 +41,7 @@ Markdown-файлы часто открываются как сырой текс
 ## Установка
 
 1. Откройте [последний релиз](https://github.com/rustam-mamedov/folio/releases/latest).
-2. Скачайте файл `Folio-0.4.0-arm64.dmg`.
+2. Скачайте файл `Folio-0.5.0-arm64.dmg`.
 3. Перенесите Folio в папку Applications.
 4. Перейдите к любому Markdown-файлу и выберите **Open With → Folio**.
 
@@ -79,6 +80,7 @@ npm run dev
 
 ```bash
 npm run lint       # проверка исходников
+npm test           # регрессионные тесты
 npm run build:web  # production-сборка интерфейса
 npm run build      # сборка Folio.app
 npm run dist       # сборка DMG и ZIP
