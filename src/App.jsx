@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -8,7 +8,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import {
-  BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
+  ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
   FilePlus2, FileText, Files, FolderOpen, Hash, History,
   Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
   PencilLine, Plus, Save, Search, Sun, Type, Undo2, X,
@@ -223,6 +223,7 @@ function App() {
   ], [theme])
   const [toast, setToast] = useState(null)
   const [scrollProgress, setScrollProgress] = useState(0)
+  const [showBackToTop, setShowBackToTop] = useState(false)
   const [sessionReady, setSessionReady] = useState(false)
   const documentsRef = useRef(documents)
   const activeIdRef = useRef(activeId)
@@ -309,17 +310,31 @@ function App() {
     if (!document) return
     commitActiveId(id)
     touchRecent(document)
-    setScrollProgress(0)
-    window.requestAnimationFrame(() => {
-      const top = scrollPositionsRef.current[id] || 0
-      scrollRef.current?.scrollTo({ top })
-    })
   }, [commitActiveId, touchRecent])
 
   useEffect(() => {
     documentsRef.current = documents
     activeIdRef.current = activeId
   }, [activeId, documents])
+
+  // The reader pane is shared between documents, so the browser otherwise
+  // carries its scrollTop into the document that has just replaced the old
+  // one. Restore before paint: unseen documents have no saved position and
+  // therefore always start at the top.
+  useLayoutEffect(() => {
+    if (!sessionReady || mode !== 'reader') {
+      setScrollProgress(0)
+      setShowBackToTop(false)
+      return
+    }
+    const node = scrollRef.current
+    if (!node) return
+    const top = scrollPositionsRef.current[activeId] || 0
+    node.scrollTo({ top, behavior: 'instant' })
+    const max = node.scrollHeight - node.clientHeight
+    setScrollProgress(max > 0 ? (Math.min(top, max) / max) * 100 : 0)
+    setShowBackToTop(top > Math.max(320, node.clientHeight * 0.55))
+  }, [activeId, mode, sessionReady])
 
   useEffect(() => {
     if (restoreStartedRef.current) return
@@ -418,7 +433,6 @@ function App() {
     trace('open-path:commit', { documents: next.map((document) => document.fileName), activeId: lastId })
     commitDocuments(next)
     commitActiveId(lastId)
-    setScrollProgress(0)
     if (showNotice) notify(added > 1 ? `Открыто файлов: ${added}` : `Открыт ${files.at(-1).name}`)
   }, [commitActiveId, commitDocuments, notify, touchRecent])
 
@@ -573,6 +587,13 @@ function App() {
     const max = node.scrollHeight - node.clientHeight
     scrollPositionsRef.current[activeId] = node.scrollTop
     setScrollProgress(max > 0 ? (node.scrollTop / max) * 100 : 0)
+    setShowBackToTop(node.scrollTop > Math.max(320, node.clientHeight * 0.55))
+  }
+
+  const scrollToDocumentTop = () => {
+    // The pane's CSS supplies smooth scrolling and disables it automatically
+    // when the operating system asks for reduced motion.
+    scrollRef.current?.scrollTo({ top: 0 })
   }
 
   const jumpToHeading = (item) => {
@@ -718,37 +739,52 @@ function App() {
 
         <div className={`document-area ${outlineOpen ? 'with-outline' : ''}`}>
           <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
-          <section className={`content-pane ${mode}`} ref={scrollRef} onScroll={mode === 'reader' ? handleReaderScroll : undefined}>
-            {mode === 'reader' ? (
-              <article className="markdown-body" key={`${activeDocument.id}-reader`}>
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    h1: (props) => <MarkdownHeading level={1} {...props} />,
-                    h2: (props) => <MarkdownHeading level={2} {...props} />,
-                    h3: (props) => <MarkdownHeading level={3} {...props} />,
-                    h4: (props) => <MarkdownHeading level={4} {...props} />,
-                    pre: MarkdownPre,
-                    a: ({ href, children, ...props }) => <a href={href} {...props} onClick={(event) => {
-                      if (/^https?:|^mailto:/.test(href || '')) { event.preventDefault(); window.folio?.openExternal(href) }
-                    }}>{children}</a>,
-                  }}
-                >{activeDocument.content}</ReactMarkdown>
-                <div className="document-end"><span /><span>Конец документа</span><span /></div>
-              </article>
-            ) : (
-              <div className={`editor-shell ${activeDocument.content ? '' : 'is-empty'}`} key={`${activeDocument.id}-editor`}>
-                <CodeMirror
-                  value={activeDocument.content}
-                  height="100%"
-                  extensions={editorExtensions}
-                  onChange={(content) => updateDocument(activeDocument.id, { content })}
-                  basicSetup={{ highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: false }}
-                  aria-label="Редактор Markdown"
-                />
-              </div>
+          <div className="content-stage">
+            <section className={`content-pane ${mode}`} ref={scrollRef} onScroll={mode === 'reader' ? handleReaderScroll : undefined}>
+              {mode === 'reader' ? (
+                <article className="markdown-body" key={`${activeDocument.id}-reader`}>
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      h1: (props) => <MarkdownHeading level={1} {...props} />,
+                      h2: (props) => <MarkdownHeading level={2} {...props} />,
+                      h3: (props) => <MarkdownHeading level={3} {...props} />,
+                      h4: (props) => <MarkdownHeading level={4} {...props} />,
+                      pre: MarkdownPre,
+                      a: ({ href, children, ...props }) => <a href={href} {...props} onClick={(event) => {
+                        if (/^https?:|^mailto:/.test(href || '')) { event.preventDefault(); window.folio?.openExternal(href) }
+                      }}>{children}</a>,
+                    }}
+                  >{activeDocument.content}</ReactMarkdown>
+                  <div className="document-end"><span /><span>Конец документа</span><span /></div>
+                </article>
+              ) : (
+                <div className={`editor-shell ${activeDocument.content ? '' : 'is-empty'}`} key={`${activeDocument.id}-editor`}>
+                  <CodeMirror
+                    value={activeDocument.content}
+                    height="100%"
+                    extensions={editorExtensions}
+                    onChange={(content) => updateDocument(activeDocument.id, { content })}
+                    basicSetup={{ highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: false }}
+                    aria-label="Редактор Markdown"
+                  />
+                </div>
+              )}
+            </section>
+            {mode === 'reader' && (
+              <button
+                type="button"
+                className={`back-to-top ${showBackToTop ? 'visible' : ''}`}
+                onClick={scrollToDocumentTop}
+                aria-label="Вернуться в начало документа"
+                aria-hidden={!showBackToTop}
+                tabIndex={showBackToTop ? 0 : -1}
+                title="В начало документа"
+              >
+                <ArrowUp size={16} strokeWidth={1.8} />
+              </button>
             )}
-          </section>
+          </div>
 
           {outlineOpen && (
             <aside className="outline-panel">

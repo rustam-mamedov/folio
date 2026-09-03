@@ -148,7 +148,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   opacity: 0; transition: opacity 120ms ease, transform 120ms ease; box-shadow: 0 8px 22px rgba(0,0,0,.25);
 }
 .icon-button:hover .tooltip { opacity: 1; transform: translate(0,-50%); }
-.workspace { min-width: 0; flex: 1; height: 100%; display: flex; flex-direction: column; }
+.workspace { min-width: 0; min-height: 0; flex: 1; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 
 .boot-screen {
   width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 18px;
@@ -332,7 +332,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .tab-add { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; -webkit-app-region: no-drag; transition: background 130ms ease,color 130ms ease; }
 .tab-add:hover { background: var(--surface-2); color: var(--ink); }
 
-.document-area { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); }
+.document-area {
+  position: relative; flex: 1; min-height: 0; display: grid;
+  grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); overflow: hidden;
+}
 /* Rides the top edge of the page itself, so it needs no knowledge of how tall
    the chrome above it happens to be. */
 .reading-progress {
@@ -340,8 +343,24 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   background: var(--accent); transition: width 80ms linear; box-shadow: 0 0 12px rgba(225,88,50,.55);
 }
 .document-area.with-outline { grid-template-columns: minmax(0,1fr) 258px; }
-.content-pane { min-width: 0; height: 100%; overflow: auto; background: var(--paper); }
+.content-stage { position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.content-pane { width: 100%; min-width: 0; height: 100%; overflow: auto; background: var(--paper); }
 .content-pane.reader { scroll-behavior: smooth; }
+.back-to-top {
+  position: absolute; z-index: 7; right: 20px; bottom: 20px; width: 38px; height: 38px;
+  display: grid; place-items: center; padding: 0; border: 1px solid color-mix(in srgb,var(--ink) 11%,transparent);
+  border-radius: 50%; background: color-mix(in srgb,var(--paper) 84%,transparent); color: var(--muted);
+  box-shadow: 0 7px 24px rgba(31,33,28,.11), inset 0 1px rgba(255,255,255,.35);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer;
+  opacity: 0; pointer-events: none; transform: translateY(8px) scale(.96);
+  transition: opacity 180ms ease, transform 180ms cubic-bezier(.2,.8,.2,1), color 130ms ease, border-color 130ms ease, background 130ms ease;
+}
+.back-to-top.visible { opacity: 1; pointer-events: auto; transform: none; }
+.back-to-top.visible:hover {
+  color: var(--accent-deep); border-color: color-mix(in srgb,var(--accent) 32%,transparent);
+  background: color-mix(in srgb,var(--paper) 94%,var(--accent-soft)); transform: translateY(-1px);
+}
+.back-to-top.visible:active { transform: translateY(1px); }
 .markdown-body {
   width: min(760px,calc(100% - 96px)); margin: 0 auto; padding: 82px 0 150px; color: var(--ink);
   font-family: 'Newsreader',Georgia,serif; font-size: 18px; line-height: 1.78;
@@ -406,7 +425,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .editor-shell .cm-search input { border: 1px solid var(--hairline); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 4px 7px; }
 .editor-shell .cm-search button { border: 1px solid var(--hairline); border-radius: 6px; background: var(--surface-2); color: var(--ink); }
 .outline-panel {
-  min-width: 0; height: 100%; display: flex; flex-direction: column;
+  min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
   background: color-mix(in srgb,var(--canvas) 91%,transparent); border-left: 1px solid var(--hairline);
   animation: outline-in 230ms ease both;
 }
@@ -415,7 +434,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .outline-header > div { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
 .outline-header button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
 .outline-header button:hover { color: var(--ink); background: var(--surface-2); }
-.outline-list { flex: 1; min-height: 0; overflow: auto; padding: 18px 12px; }
+.outline-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 12px; }
 .outline-item { width: 100%; min-height: 31px; display: flex; align-items: flex-start; gap: 4px; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); text-align: left; font-size: 11.5px; line-height: 1.4; cursor: pointer; transition: background 120ms ease,color 120ms ease; }
 .outline-item svg { flex: 0 0 auto; margin-top: 2px; color: var(--muted-2); opacity: 0; transform: translateX(-3px); transition: all 120ms ease; }
 .outline-item:hover { background: var(--surface-2); color: var(--ink); }
