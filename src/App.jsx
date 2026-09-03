@@ -8,7 +8,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import {
-  ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Clock3, Code2,
+  ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clock3, Code2,
   FilePlus2, FileText, Files, FolderOpen, Hash, History,
   Info, ListTree, Moon, PanelLeftClose, PanelRightClose, PanelRightOpen,
   PencilLine, Plus, Save, Search, Sun, Type, Undo2, X,
@@ -156,6 +156,51 @@ function getStats(value) {
   return { words, chars: value.length, lines: value.split('\n').length, minutes: Math.max(1, Math.ceil(words / 210)) }
 }
 
+function findTextMatches(value, query) {
+  if (!query) return []
+  const haystack = value.toLocaleLowerCase('ru-RU')
+  const needle = query.toLocaleLowerCase('ru-RU')
+  const matches = []
+  let from = 0
+  while (from <= haystack.length - needle.length) {
+    const start = haystack.indexOf(needle, from)
+    if (start === -1) break
+    matches.push({ start, end: start + needle.length })
+    from = start + needle.length
+  }
+  return matches
+}
+
+function buildReaderSearchRanges(root, query) {
+  if (!root || !query) return []
+  const segments = []
+  let text = ''
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => node.parentElement?.closest('.document-end,.code-caption')
+      ? NodeFilter.FILTER_REJECT
+      : NodeFilter.FILTER_ACCEPT,
+  })
+  let node = walker.nextNode()
+  while (node) {
+    if (node.data) {
+      const start = text.length
+      text += node.data
+      segments.push({ node, start, end: text.length })
+    }
+    node = walker.nextNode()
+  }
+
+  return findTextMatches(text, query).flatMap((match) => {
+    const startSegment = segments.find((segment) => match.start >= segment.start && match.start < segment.end)
+    const endSegment = segments.find((segment) => match.end > segment.start && match.end <= segment.end)
+    if (!startSegment || !endSegment) return []
+    const range = document.createRange()
+    range.setStart(startSegment.node, match.start - startSegment.start)
+    range.setEnd(endSegment.node, match.end - endSegment.start)
+    return [range]
+  })
+}
+
 function shortFolder(filePath) {
   if (!filePath) return 'Новый документ'
   const parts = filePath.split('/').filter(Boolean)
@@ -224,6 +269,10 @@ function App() {
   const [toast, setToast] = useState(null)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [findIndex, setFindIndex] = useState(0)
+  const [findCount, setFindCount] = useState(0)
   const [sessionReady, setSessionReady] = useState(false)
   const documentsRef = useRef(documents)
   const activeIdRef = useRef(activeId)
@@ -238,6 +287,11 @@ function App() {
   const draggedIdRef = useRef(null)
   const scrollRef = useRef(null)
   const scrollPositionsRef = useRef({})
+  const editorRef = useRef(null)
+  const findInputRef = useRef(null)
+  const findPreviousFocusRef = useRef(null)
+  const readerSearchRangesRef = useRef([])
+  const editorSearchMatchesRef = useRef([])
 
   const activeDocument = documents.find((document) => document.id === activeId) || documents[0]
   const dirty = isDirty(activeDocument)
@@ -533,6 +587,118 @@ function App() {
     updateDocument(activeIdRef.current, { mode: nextMode })
   }, [updateDocument])
 
+  const openFind = useCallback(() => {
+    if (!findOpen) findPreviousFocusRef.current = document.activeElement
+    setFindOpen(true)
+    window.requestAnimationFrame(() => {
+      findInputRef.current?.focus()
+      findInputRef.current?.select()
+    })
+  }, [findOpen])
+
+  const closeFind = useCallback(() => {
+    setFindOpen(false)
+    const previous = findPreviousFocusRef.current
+    window.requestAnimationFrame(() => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+    })
+  }, [])
+
+  const moveFind = useCallback((direction) => {
+    if (!findOpen) openFind()
+    setFindIndex((current) => findCount ? (current + direction + findCount) % findCount : 0)
+  }, [findCount, findOpen, openFind])
+
+  useEffect(() => {
+    const highlights = window.CSS?.highlights
+    highlights?.delete('folio-search-match')
+    highlights?.delete('folio-search-current')
+    readerSearchRangesRef.current = []
+    editorSearchMatchesRef.current = []
+
+    if (!findOpen || !findQuery) {
+      setFindCount(0)
+      setFindIndex(0)
+      return undefined
+    }
+
+    const matches = mode === 'reader'
+      ? buildReaderSearchRanges(scrollRef.current?.querySelector('.markdown-body'), findQuery)
+      : findTextMatches(activeDocument.content, findQuery)
+
+    if (mode === 'reader') {
+      readerSearchRangesRef.current = matches
+      if (matches.length && highlights && window.Highlight) {
+        highlights.set('folio-search-match', new window.Highlight(...matches))
+      }
+    } else {
+      editorSearchMatchesRef.current = matches
+    }
+
+    setFindCount(matches.length)
+    setFindIndex((current) => matches.length ? Math.min(current, matches.length - 1) : 0)
+    return () => {
+      highlights?.delete('folio-search-match')
+      highlights?.delete('folio-search-current')
+    }
+  }, [activeDocument.content, activeDocument.id, findOpen, findQuery, mode, sessionReady])
+
+  useEffect(() => {
+    const highlights = window.CSS?.highlights
+    highlights?.delete('folio-search-current')
+    if (!findOpen || !findQuery || !findCount) return undefined
+
+    if (mode === 'reader') {
+      const range = readerSearchRangesRef.current[findIndex]
+      if (!range) return undefined
+      if (highlights && window.Highlight) highlights.set('folio-search-current', new window.Highlight(range))
+      const frame = window.requestAnimationFrame(() => {
+        const pane = scrollRef.current
+        if (!pane) return
+        const matchRect = range.getBoundingClientRect()
+        const paneRect = pane.getBoundingClientRect()
+        const searchBarClearance = 64
+        if (matchRect.top < paneRect.top + searchBarClearance || matchRect.bottom > paneRect.bottom - 28) {
+          const top = pane.scrollTop + matchRect.top - paneRect.top - Math.min(pane.clientHeight * 0.32, 220)
+          pane.scrollTo({ top: Math.max(0, top) })
+        }
+      })
+      return () => {
+        window.cancelAnimationFrame(frame)
+        highlights?.delete('folio-search-current')
+      }
+    }
+
+    const match = editorSearchMatchesRef.current[findIndex]
+    const view = editorRef.current?.view
+    if (match && view) {
+      view.dispatch({
+        selection: { anchor: match.start, head: match.end },
+        effects: EditorView.scrollIntoView(match.start, { y: 'center' }),
+      })
+    }
+    return undefined
+  }, [activeDocument.content, activeDocument.id, findCount, findIndex, findOpen, findQuery, mode])
+
+  useEffect(() => {
+    const handleFindKeys = (event) => {
+      const modifier = event.metaKey || event.ctrlKey
+      const key = event.key.toLowerCase()
+      if (modifier && !event.altKey && key === 'f') {
+        event.preventDefault()
+        openFind()
+      } else if (modifier && !event.altKey && key === 'g') {
+        event.preventDefault()
+        moveFind(event.shiftKey ? -1 : 1)
+      } else if (findOpen && event.key === 'Escape') {
+        event.preventDefault()
+        closeFind()
+      }
+    }
+    window.addEventListener('keydown', handleFindKeys)
+    return () => window.removeEventListener('keydown', handleFindKeys)
+  }, [closeFind, findOpen, moveFind, openFind])
+
   useEffect(() => {
     const cleanupMenu = window.folio?.onMenuCommand((command) => {
       if (command === 'new') createDocument()
@@ -542,6 +708,9 @@ function App() {
       if (command === 'save-as') saveDocument(activeIdRef.current, true)
       if (command === 'save-all') saveAllDocuments()
       if (command === 'close') closeDocument()
+      if (command === 'find') openFind()
+      if (command === 'find-next') moveFind(1)
+      if (command === 'find-previous') moveFind(-1)
       if (command === 'reader') setMode('reader')
       if (command === 'editor') setMode('editor')
       if (command === 'library') setLibraryOpen((value) => !value)
@@ -558,7 +727,7 @@ function App() {
       openDocumentAtPath(filePath)
     })
     return () => { cleanupMenu?.(); cleanupPath?.() }
-  }, [closeDocument, createDocument, cycleDocument, openDocumentAtPath, openDocuments, reopenRecent, saveAllDocuments, saveDocument, setMode])
+  }, [closeDocument, createDocument, cycleDocument, moveFind, openDocumentAtPath, openDocuments, openFind, reopenRecent, saveAllDocuments, saveDocument, setMode])
 
   // Drains paths that arrived while the session was still loading. Sequential
   // so each open sees the document list the previous one committed.
@@ -740,6 +909,36 @@ function App() {
         <div className={`document-area ${outlineOpen ? 'with-outline' : ''}`}>
           <div className="reading-progress" style={{ width: `${scrollProgress}%` }} />
           <div className="content-stage">
+            {findOpen && (
+              <div className={`find-bar ${findQuery && !findCount ? 'no-results' : ''}`} role="search">
+                <div className="find-field">
+                  <Search size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <input
+                    ref={findInputRef}
+                    type="text"
+                    value={findQuery}
+                    onChange={(event) => { setFindQuery(event.target.value); setFindIndex(0) }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') { event.preventDefault(); moveFind(event.shiftKey ? -1 : 1) }
+                      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeFind() }
+                    }}
+                    placeholder="Найти в документе"
+                    aria-label="Поиск в документе"
+                    autoComplete="off"
+                    spellCheck="false"
+                  />
+                </div>
+                <span className="find-count" aria-live="polite">
+                  {findQuery ? (findCount ? `${findIndex + 1} из ${findCount}` : 'Нет совпадений') : ''}
+                </span>
+                <div className="find-actions">
+                  <button type="button" onClick={() => moveFind(-1)} disabled={!findCount} aria-label="Предыдущее совпадение" title="Предыдущее совпадение · ⇧↩"><ChevronUp size={14} /></button>
+                  <button type="button" onClick={() => moveFind(1)} disabled={!findCount} aria-label="Следующее совпадение" title="Следующее совпадение · ↩"><ChevronDown size={14} /></button>
+                  <span className="find-divider" />
+                  <button type="button" onClick={closeFind} aria-label="Закрыть поиск" title="Закрыть поиск · Esc"><X size={14} /></button>
+                </div>
+              </div>
+            )}
             <section className={`content-pane ${mode}`} ref={scrollRef} onScroll={mode === 'reader' ? handleReaderScroll : undefined}>
               {mode === 'reader' ? (
                 <article className="markdown-body" key={`${activeDocument.id}-reader`}>
@@ -761,6 +960,7 @@ function App() {
               ) : (
                 <div className={`editor-shell ${activeDocument.content ? '' : 'is-empty'}`} key={`${activeDocument.id}-editor`}>
                   <CodeMirror
+                    ref={editorRef}
                     value={activeDocument.content}
                     height="100%"
                     extensions={editorExtensions}

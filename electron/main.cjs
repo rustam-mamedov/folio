@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url')
 const { log, logFilePath } = require('./logger.cjs')
 
 let mainWindow = null
+let rendererReady = false
 const queuedPaths = []
 
 // Mirrors --rail-width / --toolbar-height in src/styles.css. The traffic lights
@@ -26,11 +27,38 @@ const trafficLightPosition = {
 if (process.platform === 'darwin') {
   app.on('open-file', (event, filePath) => {
     event.preventDefault()
-    const live = Boolean(mainWindow?.webContents)
-    log('main', 'open-file', { filePath, delivery: live ? 'send' : 'queue', appReady: app.isReady() })
-    if (live) mainWindow.webContents.send('file:open-path', filePath)
-    else queuedPaths.push(filePath)
+    const canSend = hasReadyRenderer()
+    log('main', 'open-file', { filePath, delivery: canSend ? 'send' : 'queue', appReady: app.isReady() })
+
+    if (canSend) {
+      mainWindow.webContents.send('file:open-path', filePath)
+      bringMainWindowForward()
+      return
+    }
+
+    if (!queuedPaths.includes(filePath)) queuedPaths.push(filePath)
+
+    // On macOS, opening a document does not reliably emit `activate` when the
+    // app is still running without windows. Recreate the window here so the
+    // queued path is delivered as soon as its renderer is ready.
+    if (app.isReady() && (!mainWindow || mainWindow.isDestroyed())) createWindow()
   })
+}
+
+function hasReadyRenderer() {
+  return Boolean(
+    mainWindow
+    && !mainWindow.isDestroyed()
+    && !mainWindow.webContents.isDestroyed()
+    && rendererReady,
+  )
+}
+
+function bringMainWindowForward() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
 }
 
 function sendCommand(command) {
@@ -69,6 +97,10 @@ function createMenu() {
       submenu: [
         { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+        { type: 'separator' },
+        { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => sendCommand('find') },
+        { label: 'Find Next', accelerator: 'CmdOrCtrl+G', click: () => sendCommand('find-next') },
+        { label: 'Find Previous', accelerator: 'CmdOrCtrl+Shift+G', click: () => sendCommand('find-previous') },
       ],
     },
     {
@@ -103,7 +135,13 @@ function createMenu() {
 }
 
 function createWindow() {
-  mainWindow = new BrowserWindow({
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    bringMainWindowForward()
+    return mainWindow
+  }
+
+  rendererReady = false
+  const window = new BrowserWindow({
     width: 1380,
     height: 900,
     minWidth: 860,
@@ -120,23 +158,39 @@ function createWindow() {
       sandbox: true,
     },
   })
+  mainWindow = window
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url)
     return { action: 'deny' }
   })
 
-  mainWindow.once('ready-to-show', () => mainWindow.show())
-  mainWindow.on('closed', () => { mainWindow = null })
+  window.once('ready-to-show', () => {
+    if (mainWindow === window) bringMainWindowForward()
+  })
+  window.on('closed', () => {
+    if (mainWindow !== window) return
+    mainWindow = null
+    rendererReady = false
+  })
 
-  if (process.env.VITE_DEV_SERVER_URL) mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
-  else mainWindow.loadURL(pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).toString())
+  window.webContents.on('did-start-loading', () => {
+    if (mainWindow === window) rendererReady = false
+  })
 
-  mainWindow.webContents.once('did-finish-load', () => {
+  window.webContents.on('did-finish-load', () => {
+    if (mainWindow !== window || window.isDestroyed()) return
+    rendererReady = true
     const pending = queuedPaths.splice(0)
     log('main', 'did-finish-load', { queued: pending.length })
-    pending.forEach((filePath) => mainWindow.webContents.send('file:open-path', filePath))
+    pending.forEach((filePath) => window.webContents.send('file:open-path', filePath))
+    if (pending.length) bringMainWindowForward()
   })
+
+  if (process.env.VITE_DEV_SERVER_URL) window.loadURL(process.env.VITE_DEV_SERVER_URL)
+  else window.loadURL(pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).toString())
+
+  return window
 }
 
 ipcMain.handle('file:open', async () => {
@@ -233,6 +287,7 @@ app.whenReady().then(() => {
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else bringMainWindowForward()
   })
 })
 

@@ -11,6 +11,16 @@
 - AI-конструктор промптов.
 - Подпись и notarization сборок macOS.
 
+## [0.5.0] — 2026-09-03
+
+### Added
+
+- Поиск по активному документу через `⌘F` с подсветкой совпадений в режиме чтения, навигацией вперёд и назад и поддержкой редактора исходника.
+
+### Fixed
+
+- Документ, открытый из Finder после закрытия окна Folio, теперь сам создаёт новое окно и не теряется в очереди до следующей активации приложения.
+
 ## [0.4.0] — 2026-09-03
 
 ### Added
@@ -92,7 +102,8 @@
 - Нативные меню, горячие клавиши и ассоциации Markdown-файлов.
 - Установочные сборки DMG и ZIP для Apple Silicon.
 
-[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/rustam-mamedov/folio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rustam-mamedov/folio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/rustam-mamedov/folio/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/rustam-mamedov/folio/compare/v0.2.1...v0.2.2
