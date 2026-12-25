@@ -45,7 +45,8 @@ export async function createSandbox(context, files = {}) {
 
 export async function readyWindow(app) {
   const page = app.windows()[0] ?? (await app.waitForEvent('window'))
-  page.setDefaultTimeout(5000)
+  // Generous on purpose: drawing a hundred thousand highlights takes a build machine more than five seconds.
+  page.setDefaultTimeout(15_000)
   await page.locator('.app-shell').waitFor()
   return page
 }
