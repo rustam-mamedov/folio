@@ -10,8 +10,9 @@ const { createMenu } = require('./menu.cjs')
 const { createSessionStore } = require('./session-store.cjs')
 const { denyPermissions, lockDownWebContents } = require('./web-security.cjs')
 
-const APP_URL = process.env.VITE_DEV_SERVER_URL
-  ? new URL(process.env.VITE_DEV_SERVER_URL).href
+const devServerUrl = !app.isPackaged && process.env.VITE_DEV_SERVER_URL
+const APP_URL = devServerUrl
+  ? new URL(devServerUrl).href
   : pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href
 
 // Mirrors --rail-width and --toolbar-height in src/styles/tokens.css: the window
