@@ -128,17 +128,28 @@ async function readIfExists(filePath) {
   }
 }
 
+/** True when both paths lead to one file, also through a link or another spelling of the name. */
+async function isSameFile(first, second) {
+  const [a, b] = await Promise.all([first, second].map((name) => fs.stat(name).catch(() => null)))
+  return Boolean(a && b) && a.dev === b.dev && a.ino === b.ino
+}
+
 /**
  * Writes through a temporary sibling and a rename, so a crash or a full disk
- * leaves either the old file or the new one, never half of it. The sibling
- * starts as a copy of the original, which carries over permissions, Finder tags
- * and other extended attributes.
+ * leaves either the old file or the new one, never half of it. At worst a hidden
+ * `.folio-*.tmp` stays behind. The sibling starts as a copy of the original,
+ * which carries over permissions, Finder tags and other extended attributes.
  */
 async function replaceFile(target, bytes) {
+  const isNew = !(await exists(target))
+  // Asked first, because a rename would replace even a read-only file, and a copy
+  // of a file locked in Finder is locked too and could not be removed again.
+  if (!isNew) await fs.access(target, fs.constants.W_OK)
+
   const temporary = path.join(path.dirname(target), `.folio-${randomUUID()}.tmp`)
   try {
     await fs.writeFile(temporary, '', { flag: 'wx' })
-    if (await exists(target)) await copyWithMetadata(target, temporary)
+    if (!isNew) await copyWithMetadata(target, temporary)
     const handle = await fs.open(temporary, 'r+')
     try {
       await handle.truncate()
@@ -171,7 +182,7 @@ const copyWithMetadata = (source, destination) =>
 const FILE_ERRORS = {
   ENOENT: 'The file no longer exists',
   EACCES: 'You do not have permission to use this file',
-  EPERM: 'You do not have permission to use this file',
+  EPERM: 'The file is locked or you do not have permission to use it',
   EROFS: 'The disk is read-only',
   ENOSPC: 'The disk is full',
 }
@@ -187,6 +198,7 @@ module.exports = {
   decodeDocument,
   describeFileError,
   encodeDocument,
+  isSameFile,
   readDocument,
   writeDocument,
 }

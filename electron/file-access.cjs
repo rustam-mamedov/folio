@@ -1,10 +1,14 @@
 /**
  * The set of files the renderer may name in a request.
  *
- * The renderer displays untrusted Markdown, so it never gets to choose a path
- * by itself: a path is usable only after the main process has seen the user
- * pick it (a dialog, Finder, a link between documents) or has read it from the
- * session it saved earlier.
+ * The renderer displays untrusted Markdown, so a path is usable only after the
+ * main process has seen the user pick it (a dialog, Finder) or has read it from
+ * the session it saved earlier.
+ *
+ * Links between documents are the one exception. Only the renderer knows that a
+ * link was clicked and where it leads, so the main process takes its word and
+ * limits the damage instead: `resolveDocumentLink` accepts nothing but Markdown
+ * and text files.
  */
 function createFileAccess() {
   const granted = new Set()

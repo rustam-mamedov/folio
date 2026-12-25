@@ -9,22 +9,22 @@ function createSessionStore(filePath) {
   const temporaryPath = () => `${filePath}.${randomUUID()}.tmp`
 
   function load() {
-    let raw
     try {
-      raw = fs.readFileSync(filePath, 'utf8')
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'))
     } catch (error) {
       if (error.code === 'ENOENT') return null
       throw error
     }
-    try {
-      return JSON.parse(raw)
-    } catch {
-      // The next save would overwrite the file. Move it aside: drafts can still
-      // be recovered from a damaged copy by hand.
-      const copy = filePath.replace(/\.json$/, `.damaged-${Date.now()}.json`)
-      fs.renameSync(filePath, copy)
-      throw new Error(`The previous session is damaged. A copy was kept as ${path.basename(copy)}`)
-    }
+  }
+
+  /**
+   * Moves away a session that could not be restored, because the next save would
+   * overwrite it. Drafts can still be recovered from the file by hand.
+   */
+  function setAside() {
+    const kept = filePath.replace(/\.json$/, `.damaged-${Date.now()}.json`)
+    fs.renameSync(filePath, kept)
+    return path.basename(kept)
   }
 
   async function save(session) {
@@ -51,7 +51,7 @@ function createSessionStore(filePath) {
     }
   }
 
-  return { load, save, saveSync }
+  return { load, save, saveSync, setAside }
 }
 
 module.exports = { createSessionStore }

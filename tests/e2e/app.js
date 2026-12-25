@@ -1,6 +1,7 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import electronPath from 'electron'
 import { _electron } from 'playwright-core'
@@ -46,6 +47,16 @@ export async function readyWindow(app) {
   page.setDefaultTimeout(5000)
   await page.locator('.app-shell').waitFor()
   return page
+}
+
+/** Waits until a file exists and its text matches the pattern. */
+export async function waitForFile(filePath, pattern) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const text = await readFile(filePath, 'utf8').catch(() => '')
+    if (pattern.test(text)) return
+    await setTimeout(50)
+  }
+  throw new Error(`${path.basename(filePath)} never matched ${pattern}`)
 }
 
 /** What macOS does when files are opened in Finder. */

@@ -6,6 +6,7 @@ const {
   DOCUMENT_EXTENSIONS,
   DocumentConflictError,
   describeFileError,
+  isSameFile,
   readDocument,
   writeDocument,
 } = require('./documents.cjs')
@@ -69,17 +70,22 @@ function registerIpc({ access, getWindow, onRendererReady, sessionStore }) {
     return overwrite === 1 ? writeDocument(filePath, content, { format }) : null
   })
 
-  handle('file:save-as', async ({ filePath, content, format, suggestedName }) => {
+  handle('file:save-as', async ({ filePath, content, format, suggestedName, keepOriginal }) => {
+    const folder = filePath ? path.dirname(access.assert(filePath)) : ''
     const result = await dialog.showSaveDialog(getWindow(), {
       title: 'Save Markdown document',
-      defaultPath: filePath ? access.assert(filePath) : suggestedName,
+      defaultPath: path.join(folder, path.basename(suggestedName)),
       filters: [
         { name: 'Markdown', extensions: ['md'] },
         { name: 'Text', extensions: ['txt'] },
       ],
     })
+    if (result.canceled) return null
+    if (keepOriginal && (await isSameFile(result.filePath, filePath))) {
+      throw new Error('Choose another name, because the original holds text that Folio could not read')
+    }
     // The dialog itself asks before replacing an existing file.
-    return result.canceled ? null : writeDocument(access.grant(result.filePath), content, { format })
+    return writeDocument(access.grant(result.filePath), content, { format })
   })
 
   handle('file:reveal', (filePath) => shell.showItemInFolder(access.assert(filePath)))
@@ -99,6 +105,8 @@ function registerIpc({ access, getWindow, onRendererReady, sessionStore }) {
     access.grantSession(session)
     return session
   })
+
+  handle('session:set-aside', () => sessionStore.setAside())
 
   handle('session:save', (session) => sessionStore.save(access.restrictSession(session)))
 

@@ -160,6 +160,21 @@ test('text typed during a save stays marked as unsaved', async () => {
   assert.equal(isDirty(active()), true)
 })
 
+test('text typed while a closing document is being saved keeps it open', async () => {
+  const { bridge, workspace, active } = await start({ files: twoFiles })
+  await workspace.openPaths(['/notes/a.md'])
+  workspace.edit(active().id, 'first')
+  const { saveFile } = bridge
+  bridge.saveFile = async (request) => {
+    workspace.edit(active().id, 'first and second')
+    return saveFile(request)
+  }
+  bridge.answers.confirmClose = ['save']
+  await workspace.close()
+  assert.equal(bridge.disk.get('/notes/a.md'), 'first')
+  assert.equal(active().content, 'first and second')
+})
+
 test('two quick saves do not look like a conflict', async () => {
   const { bridge, workspace, active } = await start({ files: twoFiles })
   await workspace.openPaths(['/notes/a.md'])
@@ -192,8 +207,11 @@ test('a file that could not be decoded is never overwritten', async () => {
   await workspace.openPaths(['/old.txt'])
   assert.match(toast().message, /not valid UTF-8/)
   workspace.edit(active().id, 'edited')
-  bridge.answers.saveAs = ['/new.txt']
+  bridge.answers.saveAs = ['/old.txt', '/new.txt']
+  assert.equal(await workspace.save(), false)
+  assert.match(toast().message, /Choose another name/)
   await workspace.save()
+  assert.equal(bridge.asked[0], 'save as old (UTF-8).txt')
   assert.equal(bridge.disk.get('/old.txt'), 'caf\ufffd')
   assert.equal(bridge.disk.get('/new.txt'), 'edited')
 })
@@ -379,15 +397,33 @@ test('sessions written by Folio 0.5 are understood', async () => {
   assert.equal(workspace.getState().recentFiles.length, 1)
 })
 
-test('a session that cannot be read is reported and does not stop the app', async () => {
-  const bridge = createFakeBridge()
+test('a session that cannot be read is set aside and does not stop the app', async () => {
+  const bridge = createFakeBridge({ session: 'unreadable' })
   bridge.loadSession = async () => {
-    throw new Error('The previous session is damaged')
+    throw new Error('You do not have permission to use this file')
   }
   const workspace = createWorkspace({ bridge, welcomeText: '' })
   await workspace.restore()
   assert.equal(workspace.getState().ready, true)
-  assert.match(workspace.getState().toast.message, /damaged/)
+  assert.match(workspace.getState().toast.message, /kept as session\.damaged-1\.json/)
+  workspace.storeNow()
+  assert.equal(bridge.setAside, 'unreadable')
+})
+
+test('a damaged entry costs neither the other drafts nor its own text', async () => {
+  const session = {
+    documents: [
+      { id: 'good', fileName: 'good.md', content: 'a draft', savedContent: '' },
+      { id: 'bad', fileName: 'bad.md', content: 42 },
+      null,
+    ],
+  }
+  const { bridge, names, active, toast, relaunch } = await start({ session })
+  assert.deepEqual(names(), ['good.md'])
+  assert.equal(active().content, 'a draft')
+  assert.match(toast().message, /could not be restored/)
+  assert.deepEqual(bridge.setAside, session)
+  assert.deepEqual((await relaunch()).names(), ['good.md'])
 })
 
 test('nothing is stored before the previous session has been restored', () => {

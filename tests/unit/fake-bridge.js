@@ -15,6 +15,7 @@ export function createFakeBridge({ files = {}, session = null } = {}) {
     answers: { confirmClose: [], saveAs: [], overwrite: [] },
     asked: [],
     stored: session,
+    setAside: null,
     formats: {},
 
     chooseFiles: async () => [],
@@ -34,9 +35,10 @@ export function createFakeBridge({ files = {}, session = null } = {}) {
       }
       return write(filePath, content)
     },
-    saveFileAs: async ({ content, suggestedName }) => {
+    saveFileAs: async ({ content, suggestedName, keepOriginal, filePath: original }) => {
       bridge.asked.push(`save as ${suggestedName}`)
       const filePath = bridge.answers.saveAs.shift()
+      if (filePath && keepOriginal && filePath === original) throw new Error('Choose another name')
       return filePath ? write(filePath, content) : null
     },
     confirmClose: async (name) => {
@@ -44,6 +46,11 @@ export function createFakeBridge({ files = {}, session = null } = {}) {
       return bridge.answers.confirmClose.shift()
     },
     loadSession: async () => bridge.stored,
+    setSessionAside: async () => {
+      bridge.setAside = bridge.stored
+      bridge.stored = null
+      return 'session.damaged-1.json'
+    },
     saveSession: async (value) => {
       bridge.stored = structuredClone(value)
     },

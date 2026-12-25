@@ -23,7 +23,7 @@ function createMenu(sendCommand) {
         submenu: [
           command('New Document', 'Cmd+N', 'new'),
           command('Open…', 'Cmd+O', 'open'),
-          command('Reopen Last Closed', 'Cmd+Shift+T', 'reopen-recent'),
+          command('Reopen Recent Document', 'Cmd+Shift+T', 'reopen-recent'),
           separator,
           command('Close Document', 'Cmd+W', 'close'),
           { role: 'close', label: 'Close Window', accelerator: 'Cmd+Shift+W' },

@@ -9,7 +9,7 @@ interface SavedFile {
 
 /**
  * Everything the page may ask of the main process: `window.folio`, defined in
- * electron/preload.cjs and answered in electron/ipc.cjs. File paths are accepted
+ * electron/preload.cjs and answered in electron/ipc.cjs. A `filePath` is accepted
  * only for files the user has opened. Failures reject with a readable message.
  */
 export interface Bridge {
@@ -31,12 +31,16 @@ export interface Bridge {
     content: string
     format?: DocumentFormat
     suggestedName: string
+    /** Refuses to write over `filePath` itself. */
+    keepOriginal: boolean
   }): Promise<SavedFile | null>
   revealFile(filePath: string): Promise<void>
   confirmClose(name: string): Promise<'save' | 'cancel' | 'discard'>
 
   /** The stored session as is: it may come from an older version. */
   loadSession(): Promise<any>
+  /** Moves a session that could not be restored out of the way and returns its new name. */
+  setSessionAside(): Promise<string>
   saveSession(session: object): Promise<void>
   /** Blocks until the session is on disk. False when the window has to stay open. */
   saveSessionNow(session: object): boolean

@@ -93,19 +93,36 @@ export function createWorkspace({ bridge, welcomeText }) {
   }
 
   async function restore() {
+    let hasDamage = false
     try {
       const session = await bridge.loadSession()
       if (session) {
-        const { missing, documents, activeId, ...rest } = await fromSession(session, bridge.readFile)
+        const { isDamaged, missing, documents, activeId, ...rest } = await fromSession(
+          session,
+          bridge.readFile,
+        )
         const restored = documents.length ? documents : state.documents
         const active = restored.find((document) => document.id === activeId) ?? restored[0]
         update({ ...rest, documents: restored, activeId: active.id })
-        if (missing.length) notifyError(`Could not reopen ${missing.join(', ')}: the file is not there`)
+        if (missing.length) notifyError(`Could not reopen ${missing.join(', ')}: the file cannot be read`)
+        hasDamage = isDamaged
       }
-    } catch (error) {
-      notifyError(error.message)
+    } catch {
+      hasDamage = true
     }
+    // Before `ready`, because from then on every change overwrites the file.
+    if (hasDamage) await setSessionAside()
     update({ ready: true })
+    if (hasDamage) scheduleStore()
+  }
+
+  async function setSessionAside() {
+    try {
+      const name = await bridge.setSessionAside()
+      notifyError(`Some documents of the last session could not be restored. It is kept as ${name}`)
+    } catch (error) {
+      notifyError(`The last session could not be restored: ${error.message}`)
+    }
   }
 
   // --- Opening -------------------------------------------------------------
@@ -237,6 +254,12 @@ export function createWorkspace({ bridge, welcomeText }) {
     patchDocument(id, { mode })
   }
 
+  /** For a document that the reader cannot draw. */
+  function fallBackToSource(id) {
+    setMode('editor', id)
+    notifyError(`${find(id).fileName} cannot be shown as a page, so it opened in the source editor`)
+  }
+
   function edit(id, content) {
     const document = find(id)
     if (!document || document.content === content) return
@@ -255,6 +278,8 @@ export function createWorkspace({ bridge, welcomeText }) {
       try {
         const answer = await bridge.confirmClose(document.fileName)
         if (answer === 'cancel' || (answer === 'save' && !(await save(id)))) return
+        // Somebody kept typing while the file was being written.
+        if (answer === 'save' && isDirty(find(id))) return
       } finally {
         closing.delete(id)
       }
@@ -275,11 +300,13 @@ export function createWorkspace({ bridge, welcomeText }) {
       const document = find(id)
       if (!document) return false
       const { content, filePath, fileName, revision } = document
-      const format = document.format?.lossy ? undefined : document.format
+      const isLossy = Boolean(document.format?.lossy)
+      const format = isLossy ? undefined : document.format
+      const suggestedName = isLossy ? fileName.replace(/(\.[^.]+)?$/, ' (UTF-8)$1') : fileName
       try {
         const saved =
-          as || !filePath || document.format?.lossy
-            ? await bridge.saveFileAs({ filePath, content, format, suggestedName: fileName })
+          as || !filePath || isLossy
+            ? await bridge.saveFileAs({ filePath, content, format, suggestedName, keepOriginal: isLossy })
             : await bridge.saveFile({ filePath, content, format, revision })
         if (!saved) return false
         markSaved(id, saved, { content, format })
@@ -358,6 +385,7 @@ export function createWorkspace({ bridge, welcomeText }) {
     cycle,
     dismissToast: () => update({ toast: null }),
     edit,
+    fallBackToSource,
     forgetRecent,
     move,
     openLink,

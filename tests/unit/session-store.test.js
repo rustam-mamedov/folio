@@ -35,11 +35,12 @@ test('a slow save never replaces a newer one', async () => {
   assert.deepEqual(store.load(), { activeId: 'new' })
 })
 
-test('a damaged session is set aside instead of being overwritten', async () => {
+test('a session set aside is not overwritten by the next save', async () => {
   await fs.writeFile(filePath, '{"documents":[{"content":"my only co')
-  assert.throws(() => store.load(), /A copy was kept as session\.damaged-\d+\.json/)
+  assert.throws(() => store.load())
+  const name = store.setAside()
+  assert.match(name, /^session\.damaged-\d+\.json$/)
   await store.save({ activeId: 'a' })
-
-  const copy = (await fs.readdir(folder)).find((name) => name.includes('damaged'))
-  assert.match(await fs.readFile(path.join(folder, copy), 'utf8'), /my only co/)
+  assert.match(await fs.readFile(path.join(folder, name), 'utf8'), /my only co/)
+  assert.deepEqual(store.load(), { activeId: 'a' })
 })

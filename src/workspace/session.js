@@ -24,14 +24,14 @@ export function toSession({ documents, activeId, recentFiles, libraryOpen, outli
 
 /**
  * Rebuilds the open documents from a stored session, reading saved files again.
+ * One damaged entry must not cost the others: it is left out and reported.
  *
  * @param {any} session As stored, possibly by an older version.
  * @param {(filePath: string) => Promise<import('./documents.js').FileOnDisk>} readFile
  */
 export async function fromSession(session, readFile) {
-  const stored = asArray(session.documents)
-    .filter((entry) => typeof entry?.id === 'string')
-    .map(withUnixLineEndings)
+  const entries = asArray(session.documents)
+  const stored = entries.filter(isDocumentEntry).map(withUnixLineEndings)
   const missing = []
   const documents = await Promise.all(
     stored.map(async (entry) => {
@@ -44,6 +44,7 @@ export async function fromSession(session, readFile) {
   )
 
   return {
+    isDamaged: !Array.isArray(session.documents) || stored.length < entries.length,
     missing,
     documents: documents.filter((document) => document !== null),
     activeId: session.activeId,
@@ -76,6 +77,11 @@ function restoreDraft(entry, file) {
     isWelcome: false,
   }
 }
+
+const isTextOrMissing = (value) => value == null || typeof value === 'string'
+
+const isDocumentEntry = (entry) =>
+  typeof entry?.id === 'string' && [entry.filePath, entry.content, entry.savedContent].every(isTextOrMissing)
 
 const asArray = (value) => (Array.isArray(value) ? value : [])
 

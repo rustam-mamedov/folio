@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('folio', {
   confirmClose: (name) => invoke('document:confirm-close', name),
 
   loadSession: () => invoke('session:load'),
+  setSessionAside: () => invoke('session:set-aside'),
   saveSession: (session) => invoke('session:save', session),
   saveSessionNow: (session) => ipcRenderer.sendSync('session:save-now', session),
 

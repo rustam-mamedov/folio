@@ -11,6 +11,7 @@ const {
   MAX_DOCUMENT_BYTES,
   decodeDocument,
   encodeDocument,
+  isSameFile,
   readDocument,
   writeDocument,
 } = documents
@@ -145,6 +146,40 @@ test('a writable file in a read-only folder can still be saved', { skip: isRoot 
   } finally {
     await fs.chmod(locked, 0o700)
   }
+})
+
+test('a program that is reading the file never sees half of the new text', async () => {
+  const filePath = await createFile('shared.md', 'old text')
+  const reader = await fs.open(filePath)
+  try {
+    await writeDocument(filePath, 'new')
+    assert.equal(await reader.readFile('utf8'), 'old text')
+  } finally {
+    await reader.close()
+  }
+})
+
+test('a file locked in Finder stays as it is', { skip: process.platform !== 'darwin' }, async () => {
+  const filePath = await createFile('locked.md', 'original')
+  execFileSync('chflags', ['uchg', filePath])
+  try {
+    await assert.rejects(writeDocument(filePath, 'new'), { code: 'EPERM' })
+    assert.equal(await fs.readFile(filePath, 'utf8'), 'original')
+    assert.deepEqual(
+      (await fs.readdir(folder)).filter((name) => name.endsWith('.tmp')),
+      [],
+    )
+  } finally {
+    execFileSync('chflags', ['nouchg', filePath])
+  }
+})
+
+test('one file is recognised under several names', async () => {
+  const filePath = await createFile('one.md', '')
+  await fs.symlink(filePath, path.join(folder, 'alias.md'))
+  assert.equal(await isSameFile(filePath, path.join(folder, 'alias.md')), true)
+  assert.equal(await isSameFile(filePath, await createFile('two.md', '')), false)
+  assert.equal(await isSameFile(filePath, path.join(folder, 'missing.md')), false)
 })
 
 test('a failed save leaves the original and no temporary file', { skip: isRoot }, async () => {
