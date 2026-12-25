@@ -38,7 +38,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -p jsconfig.json",
     "test": "node --test 'tests/unit/*.test.js'",
-    "test:e2e": "npm run build:web && node --test --test-timeout=60000 'tests/e2e/*.test.js'",
+    "test:e2e": "install-electron && npm run build:web && node --test --test-timeout=60000 'tests/e2e/*.test.js'",
     "check": "concurrently -g --timings -n format,lint,types,unit,e2e 'npm:format:check' 'npm:lint' 'npm:typecheck' 'npm:test' 'npm:test:e2e'"
   },
   "dependencies": {
