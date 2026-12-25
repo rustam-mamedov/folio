@@ -1,18 +1,10 @@
-## Что изменилось
+## What changes for the user
 
-<!-- Кратко опишите пользовательский эффект. -->
+## How it was checked
 
-## Как проверено
+- [ ] `npm run check` passes
+- [ ] Tried in the app
 
-- [ ] `npm run lint`
-- [ ] `npm run build:web`
-- [ ] Проверено в приложении на macOS
+## Pictures
 
-## Визуальные изменения
-
-<!-- Добавьте before/after скриншоты или напишите «Нет». -->
-
-## Checklist
-
-- [ ] Изменения не содержат ключей, персональных файлов и собранных артефактов
-- [ ] README/CHANGELOG обновлены, если это требуется
+<!-- Before and after for visual changes. Delete this section otherwise. -->

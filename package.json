@@ -31,8 +31,8 @@
   "scripts": {
     "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build:web": "vite build",
-    "build": "npm run build:web && electron-builder --mac dir",
-    "dist": "npm run build:web && electron-builder --mac dmg zip",
+    "build": "npm run build:web && electron-builder --mac dir --publish never",
+    "dist": "npm run build:web && electron-builder --mac dmg zip --publish never",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",

@@ -1,43 +1,42 @@
-name: Баг
-description: Сообщить о воспроизводимой проблеме в Folio
-title: "[Bug]: "
-labels: ["bug", "needs-triage"]
+name: Bug report
+description: Something in Folio does not work as it should
+labels: [bug]
 body:
   - type: textarea
     id: description
     attributes:
-      label: Что произошло?
-      description: Опишите фактическое и ожидаемое поведение.
+      label: What happened?
+      description: Say what you expected and what you saw instead.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: Как воспроизвести?
+      label: Steps to reproduce
+      description: A short Markdown sample helps when a document is involved. Leave out anything private.
       placeholder: |
-        1. Открыть…
-        2. Нажать…
-        3. Увидеть…
+        1. Open …
+        2. Press …
+        3. See …
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Версия Folio
-      placeholder: 0.1.0
+      label: Folio version
+      description: Shown in Folio → About Folio.
+      placeholder: 0.5.0
     validations:
       required: true
-  - type: dropdown
-    id: mac
+  - type: input
+    id: macos
     attributes:
-      label: Mac
-      options:
-        - Apple Silicon
-        - Intel
+      label: macOS version
+      placeholder: macOS 26.6
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
-      label: Дополнительный контекст
-      description: Скриншоты, логи и минимальный Markdown-пример без чувствительных данных.
+      label: Anything else?
+      description: Screenshots, or lines from ~/Library/Application Support/folio-md/logs/folio.log. The log contains file names, so check it before you paste.

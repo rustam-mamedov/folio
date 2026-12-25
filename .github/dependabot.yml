@@ -4,13 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
-      time: "09:00"
-      timezone: Asia/Tbilisi
     open-pull-requests-limit: 5
     ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       production-dependencies:
         dependency-type: production

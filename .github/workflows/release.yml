@@ -1,64 +1,64 @@
-name: Release macOS
+name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to package, for example v0.2.0
+        description: Existing tag to package, for example v0.6.0
         required: true
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   package:
-    name: Build Apple Silicon release
+    name: Apple Silicon release
     runs-on: macos-15
     timeout-minutes: 25
+    permissions:
+      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Checkout release tag
-        uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      # No dependency cache here: a release is built only from the lock file.
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - name: Verify version
-        shell: bash
-        run: |
-          package_version="$(node -p "JSON.parse(require('fs').readFileSync('package.json')).version")"
-          test "$RELEASE_TAG" = "v$package_version"
+          package-manager-cache: false
+      - name: Compare the tag with package.json
+        run: test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
       - name: Install dependencies
         run: npm ci
-      - name: Quality checks
-        run: npm run lint && npm test
+      - name: Checks
+        run: npm run check
       - name: Build DMG and ZIP
         run: npm run dist
-      - name: Verify macOS bundle integrity
+      - name: Verify the signature
         run: codesign --verify --deep --strict --verbose=2 release/mac-arm64/Folio.app
-      - name: Generate checksums
-        run: shasum -a 256 release/*.dmg release/*-mac.zip > release/SHA256SUMS.txt
-      - name: Create or update GitHub release
-        shell: bash
+      - name: Checksums
+        working-directory: release
+        run: shasum -a 256 ./*.dmg ./*-mac.zip > SHA256SUMS.txt
+      # The token is given to this step only, after all third-party code has run.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --generate-notes --title "Folio $RELEASE_TAG"
+          files=(release/*.dmg release/*-mac.zip release/SHA256SUMS.txt)
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${files[@]}" --verify-tag --generate-notes --title "Folio ${RELEASE_TAG#v}"
           fi
-          gh release upload "$RELEASE_TAG" \
-            release/*.dmg \
-            release/*-mac.zip \
-            release/SHA256SUMS.txt \
-            --clobber
-          gh release edit "$RELEASE_TAG" --draft=false --latest

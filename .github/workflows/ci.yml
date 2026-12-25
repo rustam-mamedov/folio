@@ -15,23 +15,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: Lint and build
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Only the macOS job starts the app.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Formatting
+        run: npm run format:check
       - name: Lint
         run: npm run lint
-      - name: Test
+      - name: Types
+        run: npm run typecheck
+      - name: Unit tests
         run: npm test
-      - name: Build renderer
-        run: npm run build:web
+
+  app:
+    name: App on macOS
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Package
+        run: npm run build
+      - name: Verify the signature
+        run: codesign --verify --deep --strict --verbose=2 release/mac-arm64/Folio.app
