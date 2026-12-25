@@ -21,6 +21,6 @@
   <text x="459.5" y="286" text-anchor="middle">100.03</text>
   <text x="568.2" y="286" text-anchor="middle">100.05</text>
   <text x="622.5" y="286" text-anchor="middle">100.06</text>
-  <text x="66" y="50" font-size="14" font-weight="600" fill="#5fb98c">Bids</text>
-  <text x="690" y="50" font-size="14" font-weight="600" fill="#ff7549" text-anchor="end">Asks</text>
+  <text x="52" y="20" font-size="14" font-weight="600" fill="#5fb98c">Bids</text>
+  <text x="704" y="20" font-size="14" font-weight="600" fill="#ff7549" text-anchor="end">Asks</text>
 </svg>
