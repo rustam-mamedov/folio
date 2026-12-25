@@ -76,7 +76,7 @@ try {
     await openTab(page, 'adr-0014-idempotent-payments')
     await page.getByRole('button', { name: 'Source' }).click()
     await page.getByRole('navigation', { name: 'Headings' }).getByText('When we crash').click()
-    await page.getByText('Support can see every attempt').click()
+    await page.getByText('Support can look up').click()
     await page.keyboard.press('Meta+ArrowRight')
     await page.keyboard.press('Enter')
     await page.keyboard.type('A key that comes back with a different body is reported instead of ')
