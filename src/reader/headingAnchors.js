@@ -4,14 +4,25 @@
  */
 export function headingAnchors() {
   return (tree) => {
-    const used = new Map()
+    const createId = createIdFactory()
     visitHeadings(tree, (heading) => {
-      const slug = slugify(textOf(heading))
-      const count = used.get(slug) ?? 0
-      used.set(slug, count + 1)
-      heading.properties.id = count ? `${slug}-${count}` : slug
+      // The heading of the footnotes already has the id that its links refer to.
+      heading.properties.id ??= createId(slugify(textOf(heading)))
       heading.properties.dataLine = heading.position?.start.line
     })
+  }
+}
+
+/** Numbers repeated ids, and skips a number that another heading has taken. */
+function createIdFactory() {
+  const repeats = new Map()
+  return (slug) => {
+    let id = slug
+    let count = repeats.get(slug) ?? 0
+    while (repeats.has(id)) id = `${slug}-${++count}`
+    repeats.set(slug, count)
+    if (id !== slug) repeats.set(id, 0)
+    return id
   }
 }
 

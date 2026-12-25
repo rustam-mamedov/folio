@@ -39,6 +39,20 @@ test('reading a long document', async (context) => {
     assert.equal(await scrollTop(), before)
   })
 
+  await context.test('also with the find bar open', async () => {
+    await chooseMenuItem(app, 'Find…')
+    await page.getByRole('textbox', { name: 'Find in document' }).fill('section 1')
+    await page.getByText('1 of 22').waitFor()
+    await pane.evaluate((element) => element.scrollTo({ top: 3000, behavior: 'instant' }))
+    await page.getByRole('tab', { name: 'other' }).click()
+    await page.locator('.reader h1', { hasText: 'Other' }).waitFor()
+    await page.getByRole('tab', { name: 'long' }).click()
+    await page.getByText('1 of 22').waitFor()
+    const moved = Math.abs((await scrollTop()) - 3000)
+    assert.ok(moved <= 1, `the page moved by ${moved} pixels`)
+    await page.keyboard.press('Escape')
+  })
+
   await context.test('search finds words that are partly bold', async () => {
     await chooseMenuItem(app, 'Find…')
     await page.getByRole('textbox', { name: 'Find in document' }).fill('IMPORTANT text in section 5')
@@ -72,6 +86,50 @@ test('typing with the find bar open leaves the text and the cursor alone', async
   await page.keyboard.type(' and alpha again')
   assert.equal(await editor.innerText(), 'alpha beta alpha and alpha again')
   await page.getByText('1 of 3').waitFor()
+})
+
+test('a document that cannot be drawn opens as source, now and after a restart', async (context) => {
+  const sandbox = await createSandbox(context, {
+    'quotes.md': '>'.repeat(5000),
+    'good.md': '# Good',
+  })
+  const editor = (page) => page.getByLabel('Markdown source')
+  const { app, page } = await sandbox.launch({ open: ['good.md', 'quotes.md'] })
+  await page.getByText('quotes.md cannot be shown as a page').waitFor()
+  await editor(page).waitFor()
+  await app.close()
+
+  const second = await sandbox.launch()
+  await editor(second.page).waitFor()
+  await second.page.getByRole('tab', { name: 'good' }).click()
+  await second.page.getByRole('heading', { name: 'Good', exact: true }).waitFor()
+})
+
+test('search copes with a hundred thousand matches', async (context) => {
+  const sandbox = await createSandbox(context, { 'a.md': `${'e '.repeat(1000)}\n\n`.repeat(100) })
+  const { app, page } = await sandbox.launch({ open: ['a.md'] })
+  await page.locator('.reader', { hasText: 'e e' }).waitFor()
+  await chooseMenuItem(app, 'Find…')
+  await page.getByRole('textbox', { name: 'Find in document' }).fill('e')
+  await page.getByText('1 of 100,000').waitFor()
+})
+
+test('the theme follows the system until another one is chosen', async (context) => {
+  const sandbox = await createSandbox(context)
+  const { page } = await sandbox.launch()
+  const isTheme = (theme) =>
+    page.waitForFunction((value) => window.document.documentElement.dataset.theme === value, theme)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await isTheme('dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await isTheme('light')
+
+  await page.getByRole('button', { name: 'Dark theme' }).click()
+  await isTheme('dark')
+  await page.getByRole('button', { name: 'Light theme' }).click()
+  await isTheme('light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await isTheme('dark')
 })
 
 test('undo works after a visit to another tab', async (context) => {

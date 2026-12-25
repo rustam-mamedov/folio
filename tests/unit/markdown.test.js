@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { createEditorState } from '../../src/editor/createEditorState.js'
 import { buildOutline } from '../../src/lib/outline.js'
 import { headingAnchors, slugify } from '../../src/reader/headingAnchors.js'
 import { highlightCode } from '../../src/reader/highlightCode.js'
@@ -33,10 +34,14 @@ test('the outline lists headings and nothing else', () => {
   ])
 })
 
+function render(text) {
+  const options = { remarkPlugins: [remarkGfm], rehypePlugins: [headingAnchors] }
+  return renderToStaticMarkup(createElement(ReactMarkdown, options, text))
+}
+
 test('the outline and the reader agree on where headings are', () => {
   const text = '# One\n\ntext\n\nTwo\n===\n\n- item\n\n## Three\n\n## Three\n'
-  const options = { remarkPlugins: [remarkGfm], rehypePlugins: [headingAnchors] }
-  const html = renderToStaticMarkup(createElement(ReactMarkdown, options, text))
+  const html = render(text)
   const headings = [...html.matchAll(/<h\d id="(.*?)" data-line="(\d+)">/g)]
   assert.deepEqual(
     headings.map(([, , line]) => Number(line)),
@@ -46,6 +51,26 @@ test('the outline and the reader agree on where headings are', () => {
     headings.map(([, id]) => id),
     ['one', 'two', 'three', 'three-1'],
   )
+})
+
+test('brackets nested too deeply for the parser cost the outline, not the document', () => {
+  const text = '!['.repeat(50_000) + '](a)'.repeat(50_000)
+  assert.deepEqual(buildOutline(text), [])
+  assert.equal(createEditorState(text).doc.toString(), text)
+})
+
+test('every heading gets an id of its own', () => {
+  const idsOf = (text) => [...render(text).matchAll(/<h\d[^>]* id="(.*?)"/g)].map(([, id]) => id)
+  assert.deepEqual(idsOf('# a\n# a\n# a-1\n# a'), ['a', 'a-1', 'a-1-1', 'a-2'])
+  assert.deepEqual(idsOf('# a-1\n# a\n# a'), ['a-1', 'a', 'a-2'])
+})
+
+test('footnotes keep the ids that connect them to the text', () => {
+  const html = render('Text[^1]\n\n[^1]: Note')
+  const ids = new Set([...html.matchAll(/ id="(.*?)"/g)].map(([, id]) => id))
+  const references = [...html.matchAll(/(?:href="#|aria-describedby=")(.*?)"/g)].map(([, id]) => id)
+  assert.equal(references.length, 3)
+  for (const id of references) assert.ok(ids.has(id), id)
 })
 
 test('heading ids follow GitHub', () => {

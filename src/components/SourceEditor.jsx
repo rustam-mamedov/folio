@@ -95,7 +95,7 @@ function replaceText(view, text) {
 
 function useEditorFind(viewRef, text, { query, index, request, onCount }) {
   const matches = useMemo(() => findMatches(text, query), [query, text])
-  const revealed = useRef(0)
+  const revealed = useRef(request)
 
   useEffect(() => {
     onCount(matches.length)

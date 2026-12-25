@@ -1,5 +1,5 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { bracketMatching } from '@codemirror/language'
 import { Compartment, EditorState } from '@codemirror/state'
@@ -12,6 +12,7 @@ import {
   lineNumbers,
   placeholder,
 } from '@codemirror/view'
+import { parseOrGiveUp } from '../lib/markdownSyntax.js'
 import { findHighlights } from './findHighlights.js'
 import { editorHighlighting } from './theme.js'
 
@@ -23,7 +24,7 @@ export const createEditorState = (text) =>
     extensions: [
       themeSlot.of([]),
       editorHighlighting,
-      markdown({ base: markdownLanguage }),
+      markdown({ base: markdownLanguage, extensions: parseOrGiveUp }),
       findHighlights,
       lineNumbers(),
       highlightActiveLine(),
@@ -35,6 +36,7 @@ export const createEditorState = (text) =>
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
       placeholder('Start writing…'),
-      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
+      // Escape and then Tab still leaves the editor from the keyboard.
+      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     ],
   })

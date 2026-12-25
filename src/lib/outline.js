@@ -1,4 +1,4 @@
-import { markdownLanguage } from '@codemirror/lang-markdown'
+import { markdownParser } from './markdownSyntax.js'
 
 const HEADING = /^(?:ATX|Setext)Heading([1-4])$/
 // Parts of a heading that are syntax rather than words.
@@ -27,7 +27,7 @@ export function buildOutline(text) {
   let line = 1
   let counted = 0
 
-  markdownLanguage.parser.parse(text).iterate({
+  markdownParser.parse(text).iterate({
     enter(node) {
       const level = HEADING.exec(node.name)?.[1]
       if (!level) return

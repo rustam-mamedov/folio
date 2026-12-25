@@ -1,6 +1,8 @@
-import { useCallback, useDeferredValue, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import { useSettledText } from '../hooks/useSettledText.js'
 import { FindBar } from './FindBar.jsx'
 import { OutlinePanel } from './OutlinePanel.jsx'
+import { ReaderBoundary } from './ReaderBoundary.jsx'
 import { ReaderPane } from './ReaderPane.jsx'
 import { SourceEditor } from './SourceEditor.jsx'
 
@@ -22,23 +24,23 @@ export function DocumentView({ document, documents, find, isDark, outlineOpen, w
   const { id } = document
   const onChange = useCallback((text) => workspace.edit(id, text), [id, workspace])
   const onOpenDocument = useCallback((href) => workspace.openLink(id, href), [id, workspace])
-  // Typing stays responsive in long documents: the outline may lag behind.
-  const outlineText = useDeferredValue(document.content)
+  const outlineText = useSettledText(document)
 
   return (
     <div className={`document-area ${outlineOpen ? 'with-outline' : ''}`}>
       <div className="content-stage">
         {find.open && <FindBar find={find} />}
         {document.mode === 'reader' ? (
-          <ReaderPane
-            key={id}
-            ref={paneRef}
-            document={document}
-            positions={positions.current}
-            search={find.search}
-            onOpenDocument={onOpenDocument}
-            onOpenExternal={onOpenExternal}
-          />
+          <ReaderBoundary key={id} onError={() => workspace.fallBackToSource(id)}>
+            <ReaderPane
+              ref={paneRef}
+              document={document}
+              positions={positions.current}
+              search={find.search}
+              onOpenDocument={onOpenDocument}
+              onOpenExternal={onOpenExternal}
+            />
+          </ReaderBoundary>
         ) : (
           <SourceEditor
             key={id}

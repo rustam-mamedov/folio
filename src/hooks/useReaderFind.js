@@ -6,7 +6,8 @@ const FIND_BAR_CLEARANCE = 64
 /** Runs the find bar's search over the rendered page and highlights the result. */
 export function useReaderFind(paneRef, text, { query, index, request, onCount }) {
   const [ranges, setRanges] = useState([])
-  const revealed = useRef(0)
+  // Coming back to a document with the find bar open is not a request to move.
+  const revealed = useRef(request)
 
   useLayoutEffect(() => {
     const found = query ? findRanges(paneRef.current, query) : []
@@ -16,7 +17,10 @@ export function useReaderFind(paneRef, text, { query, index, request, onCount })
 
   useEffect(() => {
     if (!ranges.length) return undefined
-    CSS.highlights.set('folio-find-match', new Highlight(...ranges))
+    // Not `new Highlight(...ranges)`: too many arguments overflow the call stack.
+    const matches = new Highlight()
+    for (const range of ranges) matches.add(range)
+    CSS.highlights.set('folio-find-match', matches)
     CSS.highlights.set('folio-find-current', new Highlight(ranges[index] ?? ranges[0]))
     return () => {
       CSS.highlights.delete('folio-find-match')
