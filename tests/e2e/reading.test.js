@@ -12,6 +12,17 @@ test('reading a long document', async (context) => {
   const { app, page } = await sandbox.launch({ open: ['other.md', 'long.md'] })
   const pane = page.locator('.reader')
   const scrollTop = () => pane.evaluate((element) => element.scrollTop)
+  /** The scroll offset once it has not changed for ten frames. */
+  const restingPlace = () =>
+    pane.evaluate(async (element) => {
+      let last = element.scrollTop
+      for (let still = 0; still < 10; still += 1) {
+        await new Promise(requestAnimationFrame)
+        if (element.scrollTop !== last) still = 0
+        last = element.scrollTop
+      }
+      return last
+    })
   await page.getByRole('heading', { name: 'Section 60', exact: true }).waitFor()
 
   await context.test('the outline leads to a heading', async () => {
@@ -44,11 +55,14 @@ test('reading a long document', async (context) => {
     await page.getByRole('textbox', { name: 'Find in document' }).fill('section 1')
     await page.getByText('1 of 22').waitFor()
     await pane.evaluate((element) => element.scrollTo({ top: 3000, behavior: 'instant' }))
+    // The smooth scroll to the match can still be running and push the page a little further.
+    const before = await restingPlace()
+    assert.ok(before > 2000, `the page rests at ${before} pixels`)
     await page.getByRole('tab', { name: 'other' }).click()
     await page.locator('.reader h1', { hasText: 'Other' }).waitFor()
     await page.getByRole('tab', { name: 'long' }).click()
     await page.getByText('1 of 22').waitFor()
-    const moved = Math.abs((await scrollTop()) - 3000)
+    const moved = Math.abs((await restingPlace()) - before)
     assert.ok(moved <= 1, `the page moved by ${moved} pixels`)
     await page.keyboard.press('Escape')
   })
