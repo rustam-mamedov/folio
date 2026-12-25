@@ -19,7 +19,7 @@ The development app has its own profile (`~/Library/Application Support/folio-md
 npm run check
 ```
 
-This runs everything CI runs. Each part also works alone:
+CI runs the same checks, then packages the app and verifies its signature. Each part also works alone:
 
 | Command             | What it does                                                    |
 | ------------------- | --------------------------------------------------------------- |
@@ -44,6 +44,8 @@ The pictures in the README come from the real app and the documents in `docs/dem
 ```bash
 npm run build:web && node scripts/screenshots.js
 ```
+
+A capture of the page does not include the window buttons, so the script draws them. Everything else is the app itself.
 
 ## Pull requests
 

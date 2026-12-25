@@ -20,6 +20,9 @@ All notable changes to Folio are listed here. The format follows [Keep a Changel
 - Save All asks for a place for untitled documents instead of skipping them.
 - Code blocks without a language are no longer coloured by a guess.
 - Files over 20 MB are refused, and very long documents open in the source view first.
+- Tab indents in the source view. Press Escape first to leave the editor with Tab.
+- The theme follows macOS until you choose the other one.
+- Secondary text has more contrast in both themes.
 
 ### Fixed
 
@@ -34,12 +37,15 @@ All notable changes to Folio are listed here. The format follows [Keep a Changel
 - The outline listed comments from code blocks as headings, and repeated headings led to the first one.
 - Long documents were rendered again at every scroll step.
 - Italic text was shown upright, and code lines were too far apart.
+- A document with thousands of nested quotes or brackets left the window empty, also after a restart. It now opens in the source view.
+- A search with a very large number of matches failed.
+- Switching tabs with the find bar open moved the page away from where you were reading.
 
 ### Security
 
 - Documents are shown in a sandboxed page with a strict Content-Security-Policy.
 - The page cannot navigate away, open windows or ask for permissions. Web links open in the default browser.
-- The page can read and write only files that the user has opened.
+- The page can read and write only files that the user has opened, and Markdown or text files that an open document links to.
 - The packaged app ignores Node.js switches and checks the integrity of its code.
 - Updated Electron and other dependencies with known vulnerabilities.
 

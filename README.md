@@ -95,9 +95,9 @@ flowchart LR
 
 Some decisions worth a look:
 
-**Documents are untrusted.** A Markdown file can come from anywhere, so the page that shows it gets as little as possible: sandbox, no Node.js, a strict Content-Security-Policy, no navigation, no new windows, no permissions. It cannot name a file that the user has not opened ([file-access.cjs](electron/file-access.cjs)), and local pictures come through a protocol that serves only image types to open documents ([local-images.cjs](electron/local-images.cjs)). [One test](tests/e2e/security.test.js) opens a hostile document in the real app and checks each of these.
+**Documents are untrusted.** A Markdown file can come from anywhere, so the page that shows it gets as little as possible: sandbox, no Node.js, a strict Content-Security-Policy, no navigation, no new windows, no permissions. It reads and writes only files that the user has opened, plus the Markdown and text files that an open document links to ([file-access.cjs](electron/file-access.cjs)). Local pictures come through a protocol that serves only image types to open documents ([local-images.cjs](electron/local-images.cjs)). [One test](tests/e2e/security.test.js) opens a hostile document in the real app and tries to get past these limits.
 
-**Saving never surprises.** Folio remembers a hash of the file it read. If another program has changed the file since, saving asks first. The new text goes into a temporary file that replaces the old one in a single step, with permissions and Finder tags kept. Line endings, UTF-16 and byte order marks are written back as they were found ([documents.cjs](electron/documents.cjs)).
+**Saving never surprises.** Folio remembers a hash of the file it read. If another program has changed the file since, saving asks first. The new text goes into a temporary file that replaces the old one in a single step, with permissions and Finder tags kept. Windows line endings, UTF-16 and byte order marks are kept ([documents.cjs](electron/documents.cjs)).
 
 **Drafts survive.** While you type, unsaved text is stored about once a second, and closing the window waits until it is on disk. A damaged session file is moved aside, not overwritten ([session-store.cjs](electron/session-store.cjs)).
 
@@ -119,9 +119,12 @@ The unit tests run on Node's own test runner. The end-to-end tests drive the rea
 
 - Apple Silicon only, not notarized, and no automatic updates.
 - HTML inside Markdown is shown as text. Diagrams and formulas are not drawn.
-- Pictures from the web are loaded when a document contains them, so their server sees your IP address. Nothing else leaves your Mac.
+- Pictures with an `https` address are loaded when a document contains them, so their server sees your IP address. Nothing else leaves your Mac.
 - Files are read as UTF-8 or UTF-16. Text in other encodings opens with replacement characters, and saving creates a new file instead of damaging the original.
+- A file that mixes Windows and Unix line endings is saved with the more common kind.
+- Saving replaces the file, so other hard links to it keep the old text.
 - The reader renders the whole document at once. Texts over a million characters open in the source view, and files over 20 MB do not open.
+- Markdown made to be hard to parse, such as thousands of nested brackets, can block the window for several seconds. If it cannot be drawn at all, it opens in the source view.
 
 ## License
 

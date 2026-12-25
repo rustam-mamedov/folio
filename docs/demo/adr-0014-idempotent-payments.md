@@ -79,8 +79,8 @@ If the service stops between `reserve` and `store`, the payment stays `pending` 
 
 **Better**
 
-- Any client can retry at any time, including after a restart.
-- Support can see every attempt behind a payment.
+- Any client can retry safely for 24 hours, including after a restart.
+- Support can look up the reply that a client was sent by its key.
 
 **Worse**
 
