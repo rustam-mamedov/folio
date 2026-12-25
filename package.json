@@ -7,13 +7,13 @@
   "main": "electron/main.cjs",
   "author": {
     "name": "Rustam Mamedov",
-    "email": "71399922+rustam-mamedov@users.noreply.github.com",
     "url": "https://github.com/rustam-mamedov"
   },
   "license": "MIT",
+  "homepage": "https://github.com/rustam-mamedov/folio#readme",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/rustam-mamedov/folio.git"
+    "url": "git+https://github.com/rustam-mamedov/folio.git"
   },
   "bugs": {
     "url": "https://github.com/rustam-mamedov/folio/issues"
@@ -25,21 +25,32 @@
     "macos",
     "electron"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
-    "test": "node --test tests/*.test.cjs",
     "build:web": "vite build",
     "build": "npm run build:web && electron-builder --mac dir",
     "dist": "npm run build:web && electron-builder --mac dmg zip",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
-    "preview": "vite preview"
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test 'tests/unit/*.test.js'",
+    "test:e2e": "npm run build:web && node --test --test-timeout=60000 'tests/e2e/*.test.js'",
+    "check": "concurrently -g --timings -n format,lint,types,unit,e2e 'npm:format:check' 'npm:lint' 'npm:typecheck' 'npm:test' 'npm:test:e2e'"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.3.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@fontsource/dm-sans": "^5.1.1",
     "@fontsource/newsreader": "^5.1.1",
     "@lezer/highlight": "^1.2.3",
-    "@uiw/react-codemirror": "^4.23.12",
     "highlight.js": "^11.11.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
@@ -49,6 +60,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
@@ -59,6 +73,9 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
     "vite": "^6.0.7",
     "wait-on": "^8.0.1"
   },
@@ -66,14 +83,15 @@
     "appId": "com.folio.markdown",
     "productName": "Folio",
     "asar": true,
-    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "release"
     },
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "!node_modules"
     ],
     "fileAssociations": [
       {
@@ -90,6 +108,8 @@
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
       "target": [
         "dmg",
         "zip"
@@ -115,6 +135,16 @@
           "path": "/Applications"
         }
       ]
+    },
+    "electronLanguages": [
+      "en"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
     }
   },
   "overrides": {
