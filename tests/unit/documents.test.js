@@ -15,6 +15,9 @@ const {
   writeDocument,
 } = documents
 
+// Permissions do not stop root, which is the usual user in containers.
+const isRoot = process.getuid?.() === 0
+
 let folder
 before(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), 'folio-documents-'))
@@ -130,25 +133,21 @@ test('saving keeps Finder tags', { skip: process.platform !== 'darwin' }, async 
   assert.equal(execFileSync('xattr', ['-p', attribute, filePath], { encoding: 'utf8' }).trim(), 'Red')
 })
 
-test(
-  'a writable file in a read-only folder can still be saved',
-  { skip: process.getuid?.() === 0 },
-  async () => {
-    const locked = path.join(folder, 'locked')
-    await fs.mkdir(locked)
-    const filePath = path.join(locked, 'note.md')
-    await fs.writeFile(filePath, 'old')
-    await fs.chmod(locked, 0o500)
-    try {
-      await writeDocument(filePath, 'new')
-      assert.equal(await fs.readFile(filePath, 'utf8'), 'new')
-    } finally {
-      await fs.chmod(locked, 0o700)
-    }
-  },
-)
+test('a writable file in a read-only folder can still be saved', { skip: isRoot }, async () => {
+  const locked = path.join(folder, 'locked')
+  await fs.mkdir(locked)
+  const filePath = path.join(locked, 'note.md')
+  await fs.writeFile(filePath, 'old')
+  await fs.chmod(locked, 0o500)
+  try {
+    await writeDocument(filePath, 'new')
+    assert.equal(await fs.readFile(filePath, 'utf8'), 'new')
+  } finally {
+    await fs.chmod(locked, 0o700)
+  }
+})
 
-test('a failed save leaves the original and no temporary file', async () => {
+test('a failed save leaves the original and no temporary file', { skip: isRoot }, async () => {
   const filePath = await createFile('read-only.md', 'original')
   await fs.chmod(filePath, 0o400)
   await assert.rejects(writeDocument(filePath, 'new'))
