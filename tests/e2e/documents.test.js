@@ -55,7 +55,7 @@ test('saving writes the file, keeps its line endings and asks before overwriting
   const sandbox = await createSandbox(context, { 'a.md': 'one\r\ntwo\r\n' })
   const { app, page } = await sandbox.launch({ open: ['a.md'] })
   const onDisk = () => readFile(sandbox.pathOf('a.md'), 'utf8')
-  await page.locator('.reader', { hasText: 'one' }).waitFor()
+  await page.locator('.reader', { hasText: 'one two' }).waitFor()
 
   await chooseMenuItem(app, 'Source Editor')
   await page.locator('.cm-content').press('Meta+ArrowDown')

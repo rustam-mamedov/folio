@@ -125,7 +125,7 @@ test('a document that cannot be drawn opens as source, now and after a restart',
 test('search copes with a hundred thousand matches', async (context) => {
   const sandbox = await createSandbox(context, { 'a.md': `${'e '.repeat(1000)}\n\n`.repeat(100) })
   const { app, page } = await sandbox.launch({ open: ['a.md'] })
-  await page.locator('.reader', { hasText: 'e e' }).waitFor()
+  await page.locator('.reader', { hasText: 'e e e e' }).waitFor()
   await chooseMenuItem(app, 'Find…')
   await page.getByRole('textbox', { name: 'Find in document' }).fill('e')
   await page.getByText('1 of 100,000').waitFor()
@@ -152,7 +152,8 @@ test('the theme follows the system until another one is chosen', async (context)
 test('undo works after a visit to another tab', async (context) => {
   const sandbox = await createSandbox(context, { 'a.md': 'text', 'b.md': 'other' })
   const { app, page } = await sandbox.launch({ open: ['b.md', 'a.md'] })
-  await page.locator('.reader', { hasText: 'text' }).waitFor()
+  // Not just 'text': the welcome page, which is there first, has that word too.
+  await page.locator('.reader p', { hasText: /^text$/ }).waitFor()
   await chooseMenuItem(app, 'Source Editor')
   const editor = page.locator('.cm-content')
   await editor.press('Meta+ArrowDown')
