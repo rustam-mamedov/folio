@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { createSandbox } from './app.js'
 
+const PRELOAD = fileURLToPath(new URL('../../electron/preload.cjs', import.meta.url))
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
@@ -73,8 +76,21 @@ test('a hostile document cannot run code, leave the page or reach other files', 
     assert.deepEqual(result, { request: 'blocked', hacked: undefined })
   })
 
-  await context.test('the page has no Node.js and reads only files the user opened', async () => {
+  await context.test('the page runs in the sandbox without Node.js or permissions', async () => {
     assert.equal(await page.evaluate(() => typeof require + typeof process), 'undefinedundefined')
+    const pages = await app.evaluate(({ app: electronApp }) =>
+      electronApp.getAppMetrics().filter(({ type }) => type === 'Tab'),
+    )
+    assert.deepEqual(
+      pages.map(({ sandboxed }) => sandboxed),
+      [true],
+    )
+    assert.equal(await page.evaluate(() => Notification.requestPermission()), 'denied')
+    const camera = page.evaluate(() => navigator.mediaDevices.getUserMedia({ video: true }))
+    await assert.rejects(camera, /NotAllowedError/)
+  })
+
+  await context.test('the page reads only files the user opened', async () => {
     const read = (filePath) =>
       page.evaluate(
         (value) =>
@@ -87,6 +103,30 @@ test('a hostile document cannot run code, leave the page or reach other files', 
     assert.equal(await read(sandbox.pathOf('hostile.md')), 'read')
     assert.match(await read('/etc/hosts'), /no access/)
     assert.match(await read(sandbox.pathOf('b.md')), /no access/)
+  })
+
+  await context.test('the page cannot grant itself a file through the session', async () => {
+    await page.evaluate(() => {
+      const entry = { id: 'x', filePath: '/etc/hosts', fileName: 'hosts', name: 'hosts' }
+      return window.folio.saveSession({ documents: [entry], recentFiles: [entry] })
+    })
+    const stored = JSON.parse(await readFile(sandbox.pathOf('profile/session.json'), 'utf8'))
+    assert.deepEqual([stored.documents, stored.recentFiles], [[], []])
+  })
+
+  await context.test('another page gets no answer from the main process', async () => {
+    const answer = await app.evaluate(
+      async ({ BrowserWindow }, { preload, filePath }) => {
+        const stranger = new BrowserWindow({ show: false, webPreferences: { preload } })
+        await stranger.loadURL('about:blank')
+        const request = `window.folio.readFile(${JSON.stringify(filePath)}).then(() => 'read', String)`
+        const result = await stranger.webContents.executeJavaScript(request)
+        stranger.destroy()
+        return result
+      },
+      { preload: PRELOAD, filePath: sandbox.pathOf('hostile.md') },
+    )
+    assert.match(answer, /unknown page/)
   })
 
   await context.test('a link to another document opens it in a tab', async () => {
