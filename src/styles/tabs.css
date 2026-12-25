@@ -66,6 +66,10 @@
   font-size: 12px;
   font-weight: 500;
 }
+/* The strip clips whatever is drawn outside a tab. */
+.tab-label:focus-visible {
+  outline-offset: -2px;
+}
 .tab-label svg {
   flex: 0 0 auto;
   color: var(--muted-2);

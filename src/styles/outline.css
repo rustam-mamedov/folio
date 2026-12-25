@@ -61,12 +61,10 @@
   padding: 18px 12px;
 }
 .outline-item {
+  position: relative;
   width: 100%;
   min-height: 31px;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 7px 8px;
+  padding: 7px 24px 7px 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -80,9 +78,9 @@
     color 120ms ease;
 }
 .outline-item svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--muted-2);
+  position: absolute;
+  top: 10px;
+  right: 7px;
   opacity: 0;
   transform: translateX(-3px);
   transition: all 120ms ease;
@@ -101,14 +99,14 @@
   color: var(--ink);
 }
 .outline-item.level-2 {
-  padding-left: 17px;
+  padding-left: 20px;
 }
 .outline-item.level-3 {
-  padding-left: 28px;
+  padding-left: 32px;
   font-size: 11.5px;
 }
 .outline-item.level-4 {
-  padding-left: 38px;
+  padding-left: 44px;
   font-size: 11.5px;
 }
 .outline-empty {

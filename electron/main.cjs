@@ -1,7 +1,7 @@
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, protocol, session } = require('electron')
+const { app, BrowserWindow, nativeTheme, protocol, session } = require('electron')
 const { createFileAccess } = require('./file-access.cjs')
 const { registerIpc } = require('./ipc.cjs')
 const { IMAGE_SCHEME, createImageHandler } = require('./local-images.cjs')
@@ -83,7 +83,7 @@ function createWindow() {
       x: Math.round((RAIL_WIDTH - WINDOW_BUTTONS.width) / 2),
       y: Math.round((TOOLBAR_HEIGHT - WINDOW_BUTTONS.height) / 2),
     },
-    backgroundColor: '#f4f1e9',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171a16' : '#eeebe3',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

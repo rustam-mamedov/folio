@@ -22,10 +22,11 @@
   margin: 0;
   padding: 20px 24px 23px;
   overflow-x: auto;
-}
-.code-block code {
   color: var(--code-ink);
   font: 13px/1.7 var(--font-mono);
+}
+.code-block code {
+  font: inherit;
 }
 
 /* highlight.js class names: https://highlightjs.readthedocs.io/en/latest/css-classes-reference.html */

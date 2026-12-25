@@ -148,8 +148,13 @@
   border-radius: 4px;
   background: var(--accent);
 }
-.markdown-body blockquote p {
+.markdown-body blockquote > p,
+.markdown-body li > p {
   margin: 0;
+}
+.markdown-body blockquote > p + p,
+.markdown-body li > p + p {
+  margin-top: 14px;
 }
 .markdown-body ul,
 .markdown-body ol {
@@ -165,9 +170,6 @@
   font-family: var(--font-sans);
   font-size: 0.85em;
   font-weight: 600;
-}
-.markdown-body li > p {
-  display: inline;
 }
 .markdown-body input[type='checkbox'] {
   appearance: none;
@@ -244,7 +246,6 @@
   height: auto;
   margin: 36px auto;
   border-radius: 10px;
-  box-shadow: var(--shadow);
 }
 .document-end {
   display: flex;
