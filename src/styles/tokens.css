@@ -1,0 +1,114 @@
+/* Colours and sizes of the whole app. Light is the default. */
+:root {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-mono: 'SF Mono', Menlo, monospace;
+
+  /* The dark rail and the toolbar band meet under the window buttons.
+     electron/main.cjs repeats these two values to centre the buttons there. */
+  --rail-width: 76px;
+  --toolbar-height: 52px;
+  --tabbar-height: 36px;
+  --library-width: 264px;
+
+  --paper: #f8f5ed;
+  --canvas: #eeebe3;
+  --rail: #1d201c;
+  --ink: #292b26;
+  --muted: #686b62;
+  --muted-2: #8b8e85;
+  --hairline: rgba(40, 43, 37, 0.1);
+  --surface: rgba(255, 255, 255, 0.54);
+  --surface-2: rgba(42, 45, 39, 0.06);
+  --accent: #e15832;
+  --accent-soft: rgba(225, 88, 50, 0.1);
+  --accent-deep: #b43a1d;
+  --danger: #b8412a;
+  --line-active: rgba(225, 88, 50, 0.052);
+  --selection: rgba(225, 88, 50, 0.18);
+  --find-match: rgba(235, 174, 65, 0.34);
+  --find-current: #d24c27;
+  --find-current-ink: #fffaf2;
+  --shadow: 0 18px 56px rgba(42, 40, 32, 0.08);
+
+  --editor-bg: #fbf9f3;
+  --editor-gutter: #f0ece3;
+  --editor-divider: rgba(40, 43, 37, 0.08);
+  --editor-ink: #252922;
+  --editor-gutter-ink: #777b72;
+  --editor-gutter-active: #b7482a;
+  --editor-placeholder: #7d8177;
+
+  --syntax-heading: #a63620;
+  --syntax-keyword: #8c3c78;
+  --syntax-number: #196b78;
+  --syntax-string: #46722d;
+  --syntax-comment: #6b7167;
+  --syntax-variable: #2d5f93;
+  --syntax-type: #8a4e16;
+  --syntax-property: #365f84;
+  --syntax-link: #a23d25;
+  --syntax-meta: #74620b;
+  --syntax-invalid: #c23232;
+
+  /* Code blocks in the reader are dark in both themes. */
+  --code-bg: #1c1f1b;
+  --code-border: transparent;
+  --code-ink: #ece9df;
+  --code-muted: #979e92;
+  --code-keyword: #ff8f6e;
+  --code-string: #b9d77f;
+  --code-number: #76d0de;
+  --code-function: #8ec5ff;
+  --code-type: #f8c572;
+  --code-property: #a9c9f2;
+  --code-builtin: #6fd3b8;
+  --code-meta: #e3a4da;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #1e211d;
+  --canvas: #171a16;
+  --rail: #10120f;
+  --ink: #f0ede4;
+  --muted: #a8aaa0;
+  --muted-2: #7d8077;
+  --hairline: rgba(240, 237, 226, 0.1);
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-2: rgba(255, 255, 255, 0.065);
+  --accent: #ff7549;
+  --accent-soft: rgba(255, 117, 73, 0.13);
+  --accent-deep: #ff9470;
+  --danger: #ff8d6c;
+  --line-active: rgba(255, 117, 73, 0.07);
+  --selection: rgba(255, 117, 73, 0.26);
+  --find-match: rgba(244, 186, 78, 0.34);
+  --find-current: #ff7f55;
+  --find-current-ink: #171916;
+  --shadow: 0 22px 70px rgba(0, 0, 0, 0.28);
+
+  --editor-bg: #1c1f1b;
+  --editor-gutter: #181b17;
+  --editor-divider: rgba(240, 237, 226, 0.075);
+  --editor-ink: #ece9df;
+  --editor-gutter-ink: #7f8479;
+  --editor-gutter-active: #ff9470;
+  --editor-placeholder: #858b80;
+
+  --syntax-heading: #ff8f6e;
+  --syntax-keyword: #e3a4da;
+  --syntax-number: #76d0de;
+  --syntax-string: #b9d77f;
+  --syntax-comment: #979e92;
+  --syntax-variable: #8ec5ff;
+  --syntax-type: #f8c572;
+  --syntax-property: #a9c9f2;
+  --syntax-link: #ff9b7d;
+  --syntax-meta: #d9c773;
+  --syntax-invalid: #ff7777;
+
+  --code-bg: #121511;
+  --code-border: rgba(240, 237, 226, 0.09);
+}

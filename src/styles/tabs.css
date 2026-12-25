@@ -1,0 +1,137 @@
+/* Shown for two documents or more, like the tab bars of Safari and Finder. */
+.tab-strip {
+  height: var(--tabbar-height);
+  flex: 0 0 var(--tabbar-height);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 9px;
+  background: color-mix(in srgb, var(--canvas) 55%, var(--paper));
+  border-bottom: 1px solid var(--hairline);
+  position: relative;
+  z-index: 8;
+  -webkit-app-region: drag;
+}
+.tab-scroll {
+  min-width: 0;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+.tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+.document-tab {
+  min-width: 84px;
+  max-width: 200px;
+  flex: 0 1 auto;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition:
+    background 130ms ease,
+    color 130ms ease;
+}
+.document-tab:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.document-tab.active {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 1px 3px rgba(0, 0, 0, 0.09);
+}
+.tab-label {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 9px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tab-label svg {
+  flex: 0 0 auto;
+  color: var(--muted-2);
+}
+.active > .tab-label svg {
+  color: var(--accent);
+}
+.tab-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-close {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-2);
+  opacity: 0;
+}
+.document-tab:hover .tab-close,
+.document-tab.active .tab-close,
+.tab-close:focus-visible,
+.tab-close.dirty {
+  opacity: 1;
+}
+.tab-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+/* A dot marks unsaved changes and turns into the cross under the pointer. */
+.tab-dirty,
+.tab-close.dirty:not(:hover, :focus-visible) svg {
+  display: none;
+}
+.tab-close.dirty:not(:hover, :focus-visible) .tab-dirty {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.tab-add {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    background 130ms ease,
+    color 130ms ease;
+}
+.tab-add:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}

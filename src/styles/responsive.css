@@ -1,0 +1,63 @@
+@media (max-width: 1080px) {
+  :root {
+    --library-width: 232px;
+  }
+  .document-area.with-outline {
+    grid-template-columns: minmax(0, 1fr) 222px;
+  }
+  .markdown-body {
+    width: min(700px, calc(100% - 64px));
+  }
+  .document-stats {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 880px) {
+  .outline-panel {
+    display: none;
+  }
+  .document-area.with-outline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-path {
+    display: none;
+  }
+  .save-button {
+    font-size: 0;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .save-button kbd {
+    display: none;
+  }
+  .mode-switch button {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+  .markdown-body {
+    width: calc(100% - 58px);
+    padding-top: 58px;
+  }
+  :root {
+    --library-width: 220px;
+  }
+  .library-actions {
+    grid-template-columns: 1fr;
+  }
+  .library-actions button:nth-child(2) {
+    display: none;
+  }
+  .document-tab {
+    min-width: 76px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

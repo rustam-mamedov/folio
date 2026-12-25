@@ -1,0 +1,372 @@
+.library-panel {
+  width: var(--library-width);
+  flex: 0 0 var(--library-width);
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--canvas) 93%, var(--paper));
+  border-right: 1px solid var(--hairline);
+  animation: library-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  position: relative;
+  z-index: 15;
+}
+@keyframes library-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Continues the toolbar of the document, so the two read as one band. */
+.library-titlebar {
+  height: var(--toolbar-height);
+  flex: 0 0 var(--toolbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--hairline);
+  -webkit-app-region: drag;
+}
+.library-titlebar h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.library-titlebar button,
+.library-search button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.library-titlebar button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+}
+.library-titlebar button:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.library-actions {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 7px;
+  padding: 13px 13px 9px;
+}
+.library-actions button {
+  height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+.library-actions button:first-child {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: transparent;
+}
+.library-actions button:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--hairline));
+}
+.library-actions kbd {
+  margin-left: auto;
+  color: inherit;
+  opacity: 0.45;
+  font: 500 10.5px var(--font-sans);
+}
+.library-search {
+  height: 31px;
+  flex: 0 0 31px;
+  margin: 0 13px 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted-2);
+}
+.library-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.library-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11.5px;
+}
+.library-search input::placeholder {
+  color: var(--muted-2);
+}
+.library-search button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+.library-section {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+}
+.open-section {
+  max-height: 43%;
+  flex: 0 1 auto;
+}
+.recent-section {
+  flex: 1;
+  padding-top: 13px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 8px;
+}
+.section-label {
+  height: 27px;
+  flex: 0 0 27px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.section-label span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-label b {
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.section-label small {
+  font-size: 10.5px;
+  letter-spacing: 0;
+  opacity: 0.65;
+}
+.library-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 4px 7px;
+}
+.library-row {
+  min-width: 0;
+  height: 49px;
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  position: relative;
+  transition: background 130ms ease;
+}
+.library-row:hover {
+  background: var(--surface-2);
+}
+.library-row.active {
+  background: var(--accent-soft);
+}
+.library-row.active::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.library-file {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.library-file-icon {
+  width: 26px;
+  height: 29px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 1px solid var(--hairline);
+  border-radius: 4px 7px 7px 4px;
+  color: var(--muted);
+  background: var(--surface);
+}
+.library-row.active .library-file-icon {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--hairline));
+}
+.library-file-icon i {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.library-file-icon.recent {
+  width: 24px;
+  height: 27px;
+  flex-basis: 24px;
+  opacity: 0.78;
+}
+.library-file-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.library-file-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.library-file-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.library-row-close,
+.row-action {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+.library-row-close {
+  margin-right: 5px;
+  opacity: 0;
+}
+.library-row:hover .library-row-close,
+.library-row.active .library-row-close,
+.library-row-close:focus-visible {
+  opacity: 1;
+}
+.library-row-close:hover,
+.row-action:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.recent-row {
+  height: 46px;
+}
+
+/* The two actions appear over the end of the row on hover, because a column of
+   their own would cut every name short. The text under them is masked away: a
+   coloured scrim would never match the translucent hover colour. */
+@property --row-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.recent-row .library-file {
+  --row-fade: 0px;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - var(--row-fade)),
+    transparent calc(100% - 58px)
+  );
+  transition: --row-fade 150ms ease;
+}
+.recent-row:hover .library-file,
+.recent-row:focus-within .library-file {
+  --row-fade: 102px;
+}
+.recent-row .row-actions {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+.recent-row:hover .row-actions,
+.recent-row:focus-within .row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* These cover the name, so they need more contrast than a close button. */
+.recent-row .row-action {
+  color: var(--muted);
+}
+.row-action svg {
+  transition: transform 120ms ease;
+}
+.row-action:hover svg {
+  transform: scale(1.06);
+}
+.row-action.forget:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+.library-empty {
+  margin: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}

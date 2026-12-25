@@ -1,0 +1,5 @@
+.editor-shell {
+  background: var(--editor-bg);
+  overflow: hidden;
+  animation: document-in 260ms ease both;
+}

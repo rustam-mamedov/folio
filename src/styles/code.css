@@ -1,0 +1,91 @@
+.code-block {
+  margin: 32px 0 40px;
+  overflow: hidden;
+  border: 1px solid var(--code-border);
+  border-radius: 13px;
+  background: var(--code-bg);
+  box-shadow: 0 20px 45px rgba(19, 21, 18, 0.16);
+}
+.code-caption {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  color: var(--code-muted);
+  font: 500 10.5px/1 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.code-block pre {
+  margin: 0;
+  padding: 20px 24px 23px;
+  overflow-x: auto;
+}
+.code-block code {
+  color: var(--code-ink);
+  font: 13px/1.7 var(--font-mono);
+}
+
+/* highlight.js class names: https://highlightjs.readthedocs.io/en/latest/css-classes-reference.html */
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-muted);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-operator,
+.hljs-selector-tag,
+.hljs-tag .hljs-name,
+.hljs-section {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-code {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--code-number);
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-selector-id,
+.hljs-link {
+  color: var(--code-function);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-selector-class,
+.hljs-template-variable {
+  color: var(--code-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable {
+  color: var(--code-property);
+}
+.hljs-built_in,
+.hljs-variable.language_ {
+  color: var(--code-builtin);
+}
+.hljs-meta,
+.hljs-doctag,
+.hljs-selector-pseudo {
+  color: var(--code-meta);
+}
+.hljs-deletion {
+  color: var(--code-keyword);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 600;
+}

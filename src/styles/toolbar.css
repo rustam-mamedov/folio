@@ -1,0 +1,175 @@
+.topbar {
+  height: var(--toolbar-height);
+  flex: 0 0 var(--toolbar-height);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 11px 0 18px;
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--canvas) 88%, var(--paper));
+  -webkit-app-region: drag;
+  position: relative;
+  z-index: 10;
+}
+.document-identity {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.file-glyph {
+  width: 23px;
+  height: 27px;
+  flex: 0 0 23px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 4px 7px 7px 4px;
+}
+.document-identity h1 {
+  min-width: 0;
+  flex: 0 1 auto;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-path {
+  min-width: 0;
+  flex: 0 2 auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-path::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 8px 3px 0;
+  border-radius: 50%;
+  background: var(--muted-2);
+  vertical-align: middle;
+}
+.dirty-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* 28px is the regular height of toolbar controls in macOS. */
+.topbar-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+.mode-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.mode-switch button {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.mode-switch button:hover {
+  color: var(--ink);
+}
+.mode-switch button.selected {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(29, 32, 27, 0.12);
+}
+.save-button {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.save-button.attention {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(225, 88, 50, 0.24);
+}
+.save-button.attention:hover {
+  background: var(--accent-deep);
+}
+.save-button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.save-button kbd {
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  padding-left: 6px;
+  font: 500 10.5px var(--font-sans);
+  opacity: 0.78;
+}
+.topbar-divider {
+  width: 1px;
+  height: 20px;
+  flex: 0 0 1px;
+  background: var(--hairline);
+}
+.top-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.top-icon:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+  transform: none;
+}
+.top-icon .tooltip {
+  left: auto;
+  right: 0;
+  top: calc(100% + 7px);
+  transform: translateY(-3px);
+}
+.top-icon:hover .tooltip {
+  transform: translateY(0);
+}
