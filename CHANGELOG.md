@@ -4,6 +4,8 @@ All notable changes to Folio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - Links to other Markdown files open in a tab, and relative pictures next to a document are shown.
@@ -135,7 +137,8 @@ All notable changes to Folio are listed here. The format follows [Keep a Changel
 - Native menus, shortcuts and Markdown file associations.
 - DMG and ZIP builds for Apple Silicon.
 
-[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/rustam-mamedov/folio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/rustam-mamedov/folio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rustam-mamedov/folio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/rustam-mamedov/folio/compare/v0.2.2...v0.3.0

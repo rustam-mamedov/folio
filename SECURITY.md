@@ -8,7 +8,7 @@ Fixes go into the latest release.
 
 ## Report a vulnerability
 
-Please use [private vulnerability reporting](https://github.com/rustam-mamedov/folio/security/advisories/new) and not a public issue. Tell us the version, the steps to reproduce and what an attacker gains. A small Markdown file that shows the problem helps most. You can expect an answer within seven days.
+Please use [private vulnerability reporting](https://github.com/rustam-mamedov/folio/security/advisories/new) and not a public issue. Tell us the version, the steps to reproduce and what an attacker gains. A small Markdown file that shows the problem helps most. This is a personal project, so there is no guaranteed response time.
 
 ## What Folio protects against
 

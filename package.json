@@ -1,6 +1,6 @@
 {
   "name": "folio-md",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A focused Markdown reader and editor for macOS",
   "type": "module",
   "private": true,
