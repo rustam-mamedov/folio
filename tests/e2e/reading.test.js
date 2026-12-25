@@ -12,7 +12,10 @@ test('reading a long document', async (context) => {
   const { app, page } = await sandbox.launch({ open: ['other.md', 'long.md'] })
   const pane = page.locator('.reader')
   const scrollTop = () => pane.evaluate((element) => element.scrollTop)
-  /** The scroll offset once it has not changed for ten frames. */
+  /**
+   * The scroll offset once it has not changed for ten frames. Folio scrolls smoothly and
+   * remembers the place when a frame reports it, so a slow machine needs the wait.
+   */
   const restingPlace = () =>
     pane.evaluate(async (element) => {
       let last = element.scrollTop
@@ -31,23 +34,24 @@ test('reading a long document', async (context) => {
       const target = window.document.querySelector('#section-40').getBoundingClientRect()
       return target.top > 0 && target.top < 300
     })
+    await restingPlace()
   })
 
   await context.test('scrolling does not rebuild the page', async () => {
     await pane.evaluate((element) => (element.querySelector('h1').isSameElement = true))
     await pane.evaluate((element) => element.scrollTo({ top: 200, behavior: 'instant' }))
-    await page.waitForTimeout(100)
+    await restingPlace()
     assert.equal(await pane.evaluate((element) => element.querySelector('h1').isSameElement), true)
   })
 
   await context.test('the reading position survives a visit to another tab', async () => {
-    const before = await scrollTop()
+    const before = await restingPlace()
     await page.getByRole('tab', { name: 'other' }).click()
     await page.locator('.reader h1', { hasText: 'Other' }).waitFor()
     assert.equal(await scrollTop(), 0)
     await page.getByRole('tab', { name: 'long' }).click()
     await page.locator('#section-1').waitFor()
-    assert.equal(await scrollTop(), before)
+    assert.equal(await restingPlace(), before)
   })
 
   await context.test('also with the find bar open', async () => {
@@ -55,7 +59,6 @@ test('reading a long document', async (context) => {
     await page.getByRole('textbox', { name: 'Find in document' }).fill('section 1')
     await page.getByText('1 of 22').waitFor()
     await pane.evaluate((element) => element.scrollTo({ top: 3000, behavior: 'instant' }))
-    // The smooth scroll to the match can still be running and push the page a little further.
     const before = await restingPlace()
     assert.ok(before > 2000, `the page rests at ${before} pixels`)
     await page.getByRole('tab', { name: 'other' }).click()
