@@ -1,106 +1,133 @@
 # Changelog
 
-Все заметные изменения Folio документируются в этом файле.
-
-Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
+All notable changes to Folio are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Planned
-
-- AI-конструктор промптов.
-- Подпись и notarization сборок macOS.
-
-## [0.5.0] — 2026-09-03
-
 ### Added
 
-- Поиск по активному документу через `⌘F` с подсветкой совпадений в режиме чтения, навигацией вперёд и назад и поддержкой редактора исходника.
-
-### Fixed
-
-- Документ, открытый из Finder после закрытия окна Folio, теперь сам создаёт новое окно и не теряется в очереди до следующей активации приложения.
-
-## [0.4.0] — 2026-09-03
-
-### Added
-
-- Ненавязчивая кнопка возврата в начало документа: появляется только после заметной прокрутки, поддерживает светлую и тёмную темы, клавиатурную навигацию и системную настройку уменьшения движения.
-
-### Fixed
-
-- Новый документ, открытый из Finder или через диалог выбора файла, больше не наследует позицию прокрутки предыдущего документа; уже открытые вкладки по-прежнему запоминают собственную позицию.
-- Длинные документы теперь прокручиваются до самого конца, включая завершающую метку «Конец документа».
-- Структура большого документа получила независимую прокрутку и больше не растягивает рабочую область за пределы окна.
-
-## [0.3.0] — 2026-09-01
-
-### Added
-
-- Запись можно убрать из списка «Недавние»: на строке при наведении появился крестик рядом с кнопкой «Показать в Finder». Файл на диске и открытая вкладка не затрагиваются, а действие можно отменить из уведомления — запись вернётся на прежнюю позицию.
-- Единый журнал трассировки для main-процесса, preload и рендерера в `userData/logs/folio.log` с ротацией на 1 МБ. Порядок событий на старте не виден ни с одной стороны по отдельности, поэтому журнал ведётся всегда.
-
-### Fixed
-
-- Файл, открытый двойным щелчком в Finder при холодном запуске, больше не подменяется документом из прошлой сессии. Событие `open-file` и восстановление сессии перезаписывали список документов наперегонки, и восстановление приходило последним; теперь пути применяются поверх восстановленного набора.
-- Traffic lights снова отцентрованы в тёмной rail: размеры кластера были зашиты по метрикам до macOS 26, где кнопки стали 14pt с шагом 23pt, из-за чего слева оставалось 12pt, а справа 4pt.
-
-## [0.2.2] — 2026-08-31
+- Links to other Markdown files open in a tab, and relative pictures next to a document are shown.
+- A file changed by another program is reloaded when you return to it. If it also has unsaved changes, Folio asks before it saves.
+- UTF-16 files and byte order marks are read and written back unchanged.
+- Unit and end-to-end tests, type checks and formatting run in CI.
 
 ### Changed
 
-- Верхняя часть окна перестроена по образцу unified toolbar macOS: заголовок боковой полки и панель документа делят одну 52 px строку с общей разделительной линией.
-- Traffic lights отцентрованы в тёмной rail по горизонтали и по вертикали относительно панели инструментов.
-- Идентификация документа собрана в одну строку — иконка файла, имя и путь до папки с усечением по ширине.
-- Элементы панели приведены к стандартной для macOS высоте 28 px: переключатель режима, кнопка сохранения и иконки действий.
-- Лента вкладок переведена на компактные pill-вкладки высотой 26 px и отображается только при двух и более открытых документах.
-- Прогресс чтения перенесён из шапки окна в верхнюю кромку области документа.
+- The interface is in English.
+- The project is open source under the MIT license.
+- Closing the window or quitting no longer stops at unsaved changes. Drafts are stored and come back at the next start.
+- Outline entries move to the heading in the current view, also in the source.
+- Save All asks for a place for untitled documents instead of skipping them.
+- Code blocks without a language are no longer coloured by a guess.
+- Files over 20 MB are refused, and very long documents open in the source view first.
 
 ### Fixed
 
-- Убрана пустая полоса под traffic lights: высота хрома уменьшена со 168 px до 52 px для одного документа и до 86 px для нескольких.
-- `titleBarStyle` переключён с `hiddenInset` на `hidden`, из-за чего запрошенная позиция traffic lights раньше смещалась по вертикали.
+- Typing in the editor while the find bar was open mixed up the text.
+- Saving turned Windows line endings into Unix ones.
+- Saving a file in an unsupported encoding destroyed its text. Such a file can now only be saved as a new one.
+- An interrupted save could leave a half-written file. The new text now replaces the old file in one step.
+- Text typed while a file was being saved was marked as saved.
+- Edits in the welcome document were lost.
+- A damaged session file was overwritten. It is now kept aside.
+- Undo history was lost after a visit to another tab.
+- The outline listed comments from code blocks as headings, and repeated headings led to the first one.
+- Long documents were rendered again at every scroll step.
+- Italic text was shown upright, and code lines were too far apart.
 
-## [0.2.1] — 2026-08-31
+### Security
 
-### Fixed
+- Documents are shown in a sandboxed page with a strict Content-Security-Policy.
+- The page cannot navigate away, open windows or ask for permissions. Web links open in the default browser.
+- The page can read and write only files that the user has opened.
+- The packaged app ignores Node.js switches and checks the integrity of its code.
+- Updated Electron and other dependencies with known vulnerabilities.
 
-- Системные traffic lights вынесены в отдельную 52 px titlebar-шапку, а весь рабочий интерфейс начинается ниже неё.
-- Тёмная rail снова образует выразительное вертикальное разделение и полностью вмещает все три window controls.
-- Дублирующие переключатели чтения/исходника убраны из боковой rail; режим документа меняется только в верхней панели.
-- Номер строки, активная строка и placeholder пустого редактора находятся на одной базовой линии.
-- CodeMirror занимает всю высоту рабочей области и использует отдельные контрастные палитры для светлой и тёмной тем.
-- Блоки кода в светлой теме больше не наследуют тёмный текст на тёмном фоне.
-- Локальные и CI-сборки получают целостную ad-hoc подпись, когда Developer ID недоступен.
-
-## [0.2.0] — 2026-08-31
+## [0.5.0] - 2026-09-03
 
 ### Added
 
-- Лента открытых документов с быстрым переключением и drag-and-drop сортировкой.
-- Скрываемая полка с открытыми и недавними файлами.
-- Поиск по истории документов и переход к файлу в Finder.
-- Создание новых документов и одновременное открытие нескольких файлов.
-- Восстановление активной вкладки, порядка, режима и несохранённых черновиков после перезапуска.
-- Команды New, Reopen Last Closed, Save All, Next/Previous Document и Toggle Library.
+- Search in the active document with `⌘F`, with highlighted matches in the reader and in the source editor, and steps to the next and previous match.
+
+### Fixed
+
+- A document opened from Finder after the window was closed creates a new window instead of waiting in the queue.
+
+## [0.4.0] - 2026-09-03
+
+### Added
+
+- A quiet button that returns to the top of a long document. It appears after some scrolling, works from the keyboard and respects reduced motion.
+
+### Fixed
+
+- A newly opened document no longer inherits the scroll position of the previous one. Open tabs keep theirs.
+- Long documents scroll to the very end, including the end mark.
+- The outline of a large document scrolls on its own and no longer stretches the window.
+
+## [0.3.0] - 2026-09-01
+
+### Added
+
+- Entries can be removed from Recent. The file and its tab stay as they are, and Undo puts the entry back in its place.
+- One log for the main process, the preload script and the page in `logs/folio.log`, rotated at 1 MB.
+
+### Fixed
+
+- A file that starts Folio with a double click is no longer replaced by the last document of the previous session.
+- The window buttons are centred in the dark rail again on macOS 26.
+
+## [0.2.2] - 2026-08-31
 
 ### Changed
 
-- Каждый документ теперь хранит собственный режим чтения/исходника и dirty-состояние.
-- Закрытие одной вкладки больше не влияет на остальные открытые документы.
+- The top of the window is one 52 px toolbar shared by the library and the document.
+- The name, icon and folder of the document fit on one line.
+- Tabs are smaller and appear only when two or more documents are open.
+- Reading progress moved to the top edge of the document.
 
-## [0.1.0] — 2026-08-31
+### Fixed
+
+- The empty strip under the window buttons is gone. One open document now takes 52 px of toolbars instead of 168 px, several take 86 px.
+
+## [0.2.1] - 2026-08-31
+
+### Fixed
+
+- The window buttons have their own title bar and no longer overlap the interface.
+- The second pair of reader and source switches is gone from the rail.
+- Line numbers, the active line and the placeholder share one baseline in the editor.
+- The editor fills the whole height and has separate palettes for the light and dark themes.
+- Code blocks in the light theme no longer show dark text on a dark background.
+- Local and CI builds get the same ad-hoc signature.
+
+## [0.2.0] - 2026-08-31
 
 ### Added
 
-- Режим чтения Markdown с редакционной типографикой.
-- Редактор исходника на CodeMirror 6.
-- Поддержка GFM, таблиц, task lists и подсветки кода.
-- Открытие, сохранение и Save As для локальных документов.
-- Структура документа, статистика и прогресс чтения.
-- Светлая и тёмная темы.
-- Нативные меню, горячие клавиши и ассоциации Markdown-файлов.
-- Установочные сборки DMG и ZIP для Apple Silicon.
+- A strip of open documents with quick switching and drag and drop.
+- A collapsible library with open and recent files, a filter and Show in Finder.
+- New documents, and opening several files at once.
+- The active tab, the order of tabs, view modes and unsaved drafts come back after a restart.
+- New, Reopen Last Closed, Save All, Next and Previous Document and Toggle Library in the menu.
+
+### Changed
+
+- Every document keeps its own view mode and unsaved state.
+- Closing one tab no longer affects the others.
+
+## [0.1.0] - 2026-08-31
+
+### Added
+
+- A reader with editorial typography.
+- A source editor based on CodeMirror 6.
+- GitHub Flavored Markdown with tables, task lists and code highlighting.
+- Open, Save and Save As for local documents.
+- Outline, statistics and reading progress.
+- Light and dark themes.
+- Native menus, shortcuts and Markdown file associations.
+- DMG and ZIP builds for Apple Silicon.
 
 [Unreleased]: https://github.com/rustam-mamedov/folio/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/rustam-mamedov/folio/compare/v0.4.0...v0.5.0
