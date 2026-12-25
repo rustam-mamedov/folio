@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="-apple-system, system-ui, sans-serif" font-size="12" fill="#8e9388">
+  <title>Depth of the example book</title>
+  <path d="M52 212.3H704" stroke="#8e9388" stroke-opacity=".22"/>
+  <text x="42" y="216.3" text-anchor="end">500</text>
+  <path d="M52 160.7H704" stroke="#8e9388" stroke-opacity=".22"/>
+  <text x="42" y="164.7" text-anchor="end">1,000</text>
+  <path d="M52 109.0H704" stroke="#8e9388" stroke-opacity=".22"/>
+  <text x="42" y="113.0" text-anchor="end">1,500</text>
+  <path d="M52 57.3H704" stroke="#8e9388" stroke-opacity=".22"/>
+  <text x="42" y="61.3" text-anchor="end">2,000</text>
+  <path d="M350.8 264.0V238.2H296.5V176.2H187.8V83.2H133.5V36.7H52.0V264.0Z" fill="#5fb98c" fill-opacity=".2"/>
+  <path d="M350.8 264.0V238.2H296.5V176.2H187.8V83.2H133.5V36.7H52.0" fill="none" stroke="#5fb98c" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M405.2 264.0V212.3H459.5V160.7H568.2V119.3H622.5V36.7H704.0V264.0Z" fill="#ff7549" fill-opacity=".2"/>
+  <path d="M405.2 264.0V212.3H459.5V160.7H568.2V119.3H622.5V36.7H704.0" fill="none" stroke="#ff7549" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M52 264.0H704" stroke="#8e9388" stroke-opacity=".5"/>
+  <text x="133.5" y="286" text-anchor="middle">99.97</text>
+  <text x="187.8" y="286" text-anchor="middle">99.98</text>
+  <text x="296.5" y="286" text-anchor="middle">100.00</text>
+  <text x="350.8" y="286" text-anchor="middle">100.01</text>
+  <text x="405.2" y="286" text-anchor="middle">100.02</text>
+  <text x="459.5" y="286" text-anchor="middle">100.03</text>
+  <text x="568.2" y="286" text-anchor="middle">100.05</text>
+  <text x="622.5" y="286" text-anchor="middle">100.06</text>
+  <text x="66" y="50" font-size="14" font-weight="600" fill="#5fb98c">Bids</text>
+  <text x="690" y="50" font-size="14" font-weight="600" fill="#ff7549" text-anchor="end">Asks</text>
+</svg>
