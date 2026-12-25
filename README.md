@@ -125,4 +125,4 @@ The unit tests run on Node's own test runner. The end-to-end tests drive the rea
 
 ## License
 
-[MIT](LICENSE). The app bundles open-source packages and the DM Sans and Newsreader fonts; their licenses are collected in `THIRD_PARTY_NOTICES.txt` during the build.
+[MIT](LICENSE). The app bundles open-source packages and the DM Sans and Newsreader fonts; their licenses are in `Folio.app/Contents/Resources/THIRD_PARTY_NOTICES.txt`.
