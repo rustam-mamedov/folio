@@ -32,7 +32,8 @@ export async function createSandbox(context, files = {}) {
     async launch({ open = [] } = {}) {
       const app = await _electron.launch({
         executablePath: electronPath,
-        args: [quietMain, `--user-data-dir=${pathOf('profile')}`],
+        // A build machine has no camera, and without one the page is refused for the wrong reason.
+        args: [quietMain, `--user-data-dir=${pathOf('profile')}`, '--use-fake-device-for-media-stream'],
       })
       running.add(app)
       app.on('close', () => running.delete(app))
